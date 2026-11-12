@@ -27,11 +27,22 @@ export function RatingPromptHost() {
   const onboarded = useAppStore((s) => s.onboardingComplete);
   const prediction = usePrediction();
   const [visible, setVisible] = useState(false);
-  const [active, setActive] = useState(AppState.currentState === 'active');
-
   const anim = useSharedValue(0);
   const backdropStyle = useAnimatedStyle(() => ({ opacity: anim.value }));
   const cardStyle = useAnimatedStyle(() => ({ opacity: anim.value, transform: [{ scale: 0.92 + 0.08 * anim.value }] }));
+
+  // A QA preview (diagnostics screen): shows the card but records nothing as her answer.
+  const [isPreview, setIsPreview] = useState(false);
+  const previewTick = useRatingPrompt((s) => s.previewTick);
+
+  useEffect(() => {
+    if (!previewTick) return;
+    setIsPreview(true);
+    setVisible(true);
+    anim.value = 0;
+    anim.value = withTiming(1, { duration: 260, easing: Easing.out(Easing.cubic) });
+  }, [previewTick]);
+  const [active, setActive] = useState(AppState.currentState === 'active');
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => setActive(s === 'active'));
@@ -67,6 +78,7 @@ export function RatingPromptHost() {
         quietHours: isQuietNow(new Date(n), cfg),
       });
       if (reason) return;
+      setIsPreview(false);
       useRatingPrompt.getState().markShown(n);
       recordEvents([{ at: n, status: 'prompt_shown', type: 'rating_prompt', channel: 'in_app' }]);
       setVisible(true);
@@ -83,18 +95,24 @@ export function RatingPromptHost() {
   }
 
   async function rate() {
-    useRatingPrompt.getState().markRated();
     close();
+    if (isPreview) {
+      await openStoreReview();
+      return;
+    }
+    useRatingPrompt.getState().markRated();
     const how = await openStoreReview();
     recordEvents([{ at: Date.now(), status: 'prompt_accepted', type: 'rating_prompt', channel: 'in_app', detail: how }]);
   }
 
   function later() {
+    if (isPreview) return close();
     recordEvents([{ at: Date.now(), status: 'prompt_later', type: 'rating_prompt', channel: 'in_app' }]);
     close();
   }
 
   function never() {
+    if (isPreview) return close();
     useRatingPrompt.getState().optOut();
     recordEvents([{ at: Date.now(), status: 'prompt_never', type: 'rating_prompt', channel: 'in_app' }]);
     close();

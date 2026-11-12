@@ -44,6 +44,9 @@ interface Store extends RatingState {
   markShown: (now: number) => void;
   markRated: () => void;
   optOut: () => void;
+  /** QA only: bumped by the diagnostics screen to show the card once, ignoring the rules. Not saved. */
+  previewTick: number;
+  preview: () => void;
 }
 
 export const useRatingPrompt = create<Store>()(
@@ -63,11 +66,13 @@ export const useRatingPrompt = create<Store>()(
       markShown: (now) => set((s) => ({ shownCount: s.shownCount + 1, lastShownAt: now })),
       markRated: () => set({ rated: true }),
       optOut: () => set({ optedOut: true }),
+      previewTick: 0,
+      preview: () => set((s) => ({ previewTick: s.previewTick + 1 })),
     }),
     {
       name: 'cyclealign-rating-prompt',
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: ({ touch: _t, markShown: _m, markRated: _r, optOut: _o, ...state }) => state,
+      partialize: ({ touch: _t, markShown: _m, markRated: _r, optOut: _o, preview: _p, previewTick: _pt, ...state }) => state,
     },
   ),
 );

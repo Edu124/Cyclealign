@@ -52,9 +52,21 @@ export default function NotificationDebug() {
         <View style={styles.backBtn} />
       </View>
       <ScrollView contentContainerStyle={styles.content}>
-        <Pressable style={styles.btn} onPress={resyncNotifications}>
-          <Text style={styles.btnText}>Re-plan now</Text>
-        </Pressable>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Pressable style={styles.btn} onPress={resyncNotifications}>
+            <Text style={styles.btnText}>Re-plan now</Text>
+          </Pressable>
+          <Pressable
+            style={styles.btn}
+            onPress={() => {
+              // Shows the rating card on Home once; nothing is saved as her answer.
+              router.replace('/(tabs)/today');
+              setTimeout(() => useRatingPrompt.getState().preview(), 600);
+            }}
+          >
+            <Text style={styles.btnText}>Preview rating pop-up</Text>
+          </Pressable>
+        </View>
 
         <Section title="Last plan">
           <Line k="Planned at" v={stamp(sync?.at)} />
