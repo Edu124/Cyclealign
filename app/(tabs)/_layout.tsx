@@ -1,4 +1,5 @@
-import { Tabs } from 'expo-router';
+import { Redirect, Tabs } from 'expo-router';
+import { useAppStore } from '@/lib/stores/useAppStore';
 import { Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TabBarIcon } from '@/components/ui/TabBarIcon';
@@ -22,12 +23,16 @@ export default function TabsLayout() {
   const isV2 = useIsV2();
   // One daily message + optional reminders, re-planned whenever her data changes.
   useNotificationSync();
+  // Partner accounts never see the cycle tabs (e.g. after signing in).
+  const isPartner = useAppStore((s) => s.profile?.accountType === 'partner');
   // Grow the bottom padding with the device's real safe-area inset so the tab
   // bar never sits under (or overlaps) the phone's own nav buttons/gesture bar.
   const bottomPadding =
     Platform.OS === 'ios'
       ? insets.bottom + 8
       : Math.max(insets.bottom, ANDROID_NAV_BAR_FLOOR) + 4;
+
+  if (isPartner) return <Redirect href="/partner" />;
 
   return (
     <>

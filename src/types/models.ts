@@ -27,6 +27,8 @@ export interface Profile {
   cycleLengthPreference?: RhythmPreference;
   /** Same, for "How long does your period usually last?" and avgPeriodLength. */
   periodDurationPreference?: RhythmPreference;
+  /** 'partner' = joined with an invite code to support someone; never tracks a cycle. Absent = main user. */
+  accountType?: 'main' | 'partner';
   createdAt?: string;
 }
 

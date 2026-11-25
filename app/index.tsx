@@ -13,6 +13,7 @@ export default function Launch() {
   const [introDone, setIntroDone] = useState(false);
   const hydrated = useAppStore((s) => s.hydrated);
   const onboardingComplete = useAppStore((s) => s.onboardingComplete);
+  const isPartner = useAppStore((s) => s.profile?.accountType === 'partner');
   const { session, loading, demoMode } = useSession();
 
   // Safety net: never get stuck on the splash if something stalls.
@@ -27,6 +28,7 @@ export default function Launch() {
   }
 
   const signedIn = demoMode || !!session;
-  if (signedIn && onboardingComplete) return <Redirect href="/(tabs)/today" />;
+  // Partner accounts have their own one-screen home, never the cycle tabs.
+  if ((signedIn || isPartner) && onboardingComplete) return <Redirect href={isPartner ? '/partner' : '/(tabs)/today'} />;
   return <Redirect href="/onboarding/welcome" />;
 }

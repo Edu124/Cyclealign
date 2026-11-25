@@ -297,3 +297,98 @@ export function shouldRefreshLink(input: {
     current.shared_message !== next.shared_message;
   return fromEarlierDay && changed;
 }
+
+// ── Partner outlook (the next few days) ──────────────────────────────────────
+// Only published when she shares her cycle phase, and only from a reliable
+// estimate. Plain kinds, never dates of ovulation or anything fertility-like.
+
+export type OutlookKind = 'period' | 'rising' | 'peak' | 'steady' | 'winding';
+export interface OutlookDay {
+  date: string;
+  kind: OutlookKind;
+}
+
+const CAPACITY_TO_OUTLOOK: Record<CapacityPhase, OutlookKind> = {
+  menstrual: 'period',
+  follicular: 'rising',
+  ovulatory: 'peak',
+  luteal_early: 'steady',
+  luteal_late: 'winding',
+};
+
+export const OUTLOOK_LABEL: Record<OutlookKind, string> = {
+  period: 'Period likely',
+  rising: 'Energy often rising',
+  peak: 'Often a high-energy day',
+  steady: 'Usually steady',
+  winding: 'May need more rest',
+};
+
+/** The next `days` days (from tomorrow) as plain outlook kinds — an estimate. */
+export function partnerOutlook(input: {
+  lastPeriodStart: string;
+  avgCycleLength: number;
+  avgPeriodLength: number;
+  periodStarts: string[];
+  todayISO: string;
+  days?: number;
+}): OutlookDay[] {
+  const out: OutlookDay[] = [];
+  for (let i = 1; i <= (input.days ?? 7); i++) {
+    const date = addDaysToIso(input.todayISO, i);
+    out.push({ date, kind: CAPACITY_TO_OUTLOOK[capacityPhaseForDate({ ...input, todayISO: date })] });
+  }
+  return out;
+}
+
+/** Validates an outlook read back from the database before showing it. */
+export function parseOutlook(raw: unknown): OutlookDay[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter(
+      (d): d is OutlookDay =>
+        !!d &&
+        typeof (d as OutlookDay).date === 'string' &&
+        /^\d{4}-\d{2}-\d{2}$/.test((d as OutlookDay).date) &&
+        (d as OutlookDay).kind in CAPACITY_TO_OUTLOOK_VALUES,
+    )
+    .slice(0, 14);
+}
+
+const CAPACITY_TO_OUTLOOK_VALUES: Record<OutlookKind, true> = {
+  period: true,
+  rising: true,
+  peak: true,
+  steady: true,
+  winding: true,
+};
+
+/** First name only, for the other side of the link. */
+export function firstName(name: string | null | undefined): string | null {
+  const first = (name ?? '').trim().split(/\s+/)[0] ?? '';
+  return first ? first.slice(0, 40) : null;
+}
+
+/**
+ * Server copy of the app's phaseReliability() === 'reliable' check, so the
+ * refresh job only publishes an outlook when the app itself would. Kept in
+ * step by a test against the real function.
+ */
+export function outlookAllowed(input: {
+  cycleRegularity?: string | null;
+  healthContext?: string | null;
+  cycleLengthPreference?: string | null;
+  periodStarts: string[];
+}): boolean {
+  if (resolveModeFromAnswers(input.cycleRegularity, input.healthContext) !== 'regular') return false;
+  if (input.cycleRegularity === 'VARIABLE') return false;
+  const sorted = Array.from(new Set(input.periodStarts.filter(Boolean))).sort();
+  const gaps: number[] = [];
+  for (let i = 1; i < sorted.length; i++) {
+    const gap = isoToDays(sorted[i]) - isoToDays(sorted[i - 1]);
+    if (gap >= 15 && gap <= 90) gaps.push(gap);
+  }
+  const recent = gaps.slice(-6);
+  if (recent.length >= 2) return Math.max(...recent) - Math.min(...recent) < 7;
+  return input.cycleLengthPreference !== 'varies' && input.cycleLengthPreference !== 'unsure';
+}

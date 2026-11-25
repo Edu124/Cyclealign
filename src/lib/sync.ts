@@ -31,25 +31,30 @@ export async function pushProfile(profile: Profile): Promise<void> {
       cycle_length_range: profile.cycleLengthRange ?? null,
     }),
   };
-  // Rhythm answers (migration 0018). Until that migration has run, the
-  // columns don't exist and the upsert is rejected — retry without them so a
-  // profile save never fails; the answers stay on the device meanwhile.
-  const rhythm = {
-    cycle_length_preference: profile.cycleLengthPreference ?? null,
-    period_duration_preference: profile.periodDurationPreference ?? null,
-  };
-  if (rhythmColumnsMissing) {
-    await supabase.from('profiles').upsert(row);
-    return;
-  }
-  const { error } = await supabase.from('profiles').upsert({ ...row, ...rhythm });
-  if (error && isMissingColumn(error)) {
-    rhythmColumnsMissing = true;
-    await supabase.from('profiles').upsert(row);
+  // Newer optional columns: 0018 rhythm answers, 0019 account type. Until a
+  // migration has run its columns don't exist and the upsert is rejected —
+  // retry without them so a profile save never fails (the values stay on the
+  // device meanwhile). Each group is dropped on its own.
+  const groups: Record<string, unknown>[] = [
+    {
+      cycle_length_preference: profile.cycleLengthPreference ?? null,
+      period_duration_preference: profile.periodDurationPreference ?? null,
+    },
+    profile.accountType ? { account_type: profile.accountType } : {},
+  ];
+  let active = groups.filter((_, i) => !missingGroups.has(i));
+  for (;;) {
+    const { error } = await supabase.from('profiles').upsert(Object.assign({}, row, ...active));
+    if (!error || !isMissingColumn(error) || active.length === 0) return;
+    // Drop the group holding the column the database named (else the newest), then retry.
+    const named = groups.findIndex((g, i) => !missingGroups.has(i) && Object.keys(g).some((k) => (error.message ?? '').includes(k)));
+    const idx = named >= 0 ? named : groups.lastIndexOf(active[active.length - 1]);
+    missingGroups.add(idx);
+    active = groups.filter((_, i) => !missingGroups.has(i));
   }
 }
 
-let rhythmColumnsMissing = false;
+const missingGroups = new Set<number>();
 
 /** PostgREST "column not found" (schema cache) or Postgres undefined_column. */
 export function isMissingColumn(error: { code?: string; message?: string }): boolean {
@@ -131,6 +136,9 @@ export async function deleteAccountData(): Promise<void> {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return;
 
+  // Partner connections go too: her own invite/link, and any link where she is the partner.
+  await supabase.from('partner_links').delete().eq('user_id', user.id);
+  await supabase.rpc('partner_leave').then(() => {}, () => {});
   await supabase.from('cycle_logs').delete().eq('user_id', user.id);
   await supabase.from('daily_logs').delete().eq('user_id', user.id);
   await supabase.from('profiles').delete().eq('id', user.id);
@@ -179,6 +187,7 @@ export async function pullState(): Promise<{
     cycleLengthRange: p.cycle_length_range ?? undefined,
     cycleLengthPreference: p.cycle_length_preference ?? undefined,
     periodDurationPreference: p.period_duration_preference ?? undefined,
+    accountType: p.account_type === 'partner' ? 'partner' : undefined,
     createdAt: p.created_at,
   } : null;
 

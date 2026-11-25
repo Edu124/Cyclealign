@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { Button, Screen } from '@/components/ui';
@@ -46,6 +46,12 @@ export default function Welcome() {
           variant="secondary"
           onPress={() => router.push('/auth/sign-in')}
         />
+        {/* Flo-style partner path: no cycle questions, just her invite code. */}
+        <Pressable onPress={() => router.push('/partner/join')} hitSlop={10} style={styles.partnerLink} accessibilityRole="button">
+          <Text style={styles.partnerText}>
+            Got an invite code? <Text style={styles.partnerBold}>Join as a partner</Text>
+          </Text>
+        </Pressable>
       </Animated.View>
     </Screen>
   );
@@ -72,4 +78,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
   },
   cta: { gap: spacing.md },
+  partnerLink: { alignItems: 'center', paddingVertical: 6 },
+  partnerText: { fontSize: 14, color: palette.inkSoft },
+  partnerBold: { fontWeight: '700', color: palette.lavenderDeep },
 });

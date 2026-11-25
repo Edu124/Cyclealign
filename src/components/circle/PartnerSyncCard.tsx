@@ -18,8 +18,10 @@ import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import {
   acceptInvite,
   fetchUnseenPings,
+  getMyLastPartnerEnded,
   getMyPartnerConnection,
   getOrCreateMyInvite,
+  inviteMessage,
   markPingsSeen,
   PHASE_LABEL,
   publishAdaptiveStatus,
@@ -34,20 +36,7 @@ import { resolveMode } from '@/lib/adaptive/mode';
 import { useAppStore } from '@/lib/stores/useAppStore';
 import { usePrediction } from '@/lib/hooks/usePrediction';
 import type { PhaseKey } from '@/types/models';
-
-const SUGGESTED_MESSAGES = [
-  "Thinking of you today 💛",
-  "No need to explain anything — I've got you.",
-  "Take it easy today, I'll handle dinner.",
-  "Sending you a hug from here 🤍",
-];
-
-const QUICK_REACTIONS: { emoji: string; message: string }[] = [
-  { emoji: '💛', message: "Thinking of you 💛" },
-  { emoji: '🤗', message: "Sending a hug 🤗" },
-  { emoji: '🌸', message: "Take it easy today 🌸" },
-  { emoji: '✨', message: "You've got this ✨" },
-];
+import { isAdult, QUICK_REACTIONS, SUGGESTED_MESSAGES } from '@/lib/partner/partnerShared';
 
 function haptic() {
   Haptics.selectionAsync().catch(() => {});
@@ -65,7 +54,11 @@ function relativeTime(iso: string): string {
 }
 
 export function PartnerSyncCard() {
-  const adaptive = resolveMode(useAppStore((s) => s.profile)) !== 'regular';
+  const myProfile = useAppStore((s) => s.profile);
+  const adaptive = resolveMode(myProfile) !== 'regular';
+  // Partner sharing is for adults (like Flo). Unknown birth date = allowed.
+  const underage = isAdult(myProfile?.birthDate) === false;
+  const [partnerLeft, setPartnerLeft] = useState<PartnerLink | null>(null);
   const prediction = usePrediction();
   const [myInvite, setMyInvite] = useState<PartnerLink | null | undefined>(undefined);
   const [inviteError, setInviteError] = useState<string | null>(null);
@@ -81,11 +74,14 @@ export function PartnerSyncCard() {
   const [justSent, setJustSent] = useState(false);
 
   async function refresh() {
-    const [inviteResult, partner, unseen] = await Promise.all([
+    const [inviteResult, partner, unseen, ended] = await Promise.all([
       getOrCreateMyInvite(),
       getMyPartnerConnection(),
       fetchUnseenPings(),
+      getMyLastPartnerEnded(),
     ]);
+    const recent = ended?.endedAt && Date.now() - new Date(ended.endedAt).getTime() < 14 * 86_400_000;
+    setPartnerLeft(recent ? ended : null);
     setMyInvite(inviteResult.link);
     setInviteError(inviteResult.link ? null : inviteResult.error ?? 'Could not load your invite.');
     setPartnerLink(partner);
@@ -106,7 +102,7 @@ export function PartnerSyncCard() {
     haptic();
     try {
       await Share.share({
-        message: `Join me on CycleAlign so I can share how I'm doing and you can support me on tougher days. Use invite code: ${myInvite.inviteCode}`,
+        message: inviteMessage(myInvite.inviteCode),
       });
     } catch {}
   }
@@ -200,9 +196,24 @@ export function PartnerSyncCard() {
         <Text style={styles.cardTitle}>Invite your partner</Text>
         <Text style={styles.cardSub}>
           They'll see a simple, digested status — never raw logs — so they know when to lean in, no explanation needed.
+          They join with this code and are never asked about periods.
+        </Text>
+        <Text style={styles.safetyNote}>
+          Share only with someone you trust. You can stop sharing at any time, and they will no longer see anything.
         </Text>
 
-        {myInvite && (
+        {partnerLeft && myInvite?.status !== 'active' && (
+          <Text style={styles.statusLine}>
+            {partnerLeft.partnerName ?? 'Your partner'} disconnected on{' '}
+            {new Date(partnerLeft.endedAt!).toLocaleDateString('en-US', { day: 'numeric', month: 'short' })}.
+          </Text>
+        )}
+
+        {underage && (
+          <Text style={styles.statusLine}>Partner sharing is available from age 18.</Text>
+        )}
+
+        {myInvite && !underage && (
           <>
             <View style={styles.codeRow}>
               <View style={styles.codeChip}>
@@ -215,7 +226,13 @@ export function PartnerSyncCard() {
             <View style={styles.statusRow}>
               <View style={[styles.statusDot, myInvite.status === 'active' && styles.statusDotActive]} />
               <Text style={styles.statusLine}>
-                {myInvite.status === 'active' ? 'Connected with your partner' : 'Waiting for your partner to enter this code…'}
+                {myInvite.status === 'active'
+                  ? `Connected with ${myInvite.partnerName ?? 'your partner'}`
+                  : `Waiting for your partner to enter this code…${
+                      myInvite.expiresAt
+                        ? ` Works until ${new Date(myInvite.expiresAt).toLocaleDateString('en-US', { day: 'numeric', month: 'short' })}.`
+                        : ''
+                    }`}
               </Text>
             </View>
 
@@ -245,7 +262,7 @@ export function PartnerSyncCard() {
           </>
         )}
 
-        {!myInvite && (
+        {!myInvite && !underage && (
           <>
             {inviteError && <Text style={styles.errorText}>{inviteError}</Text>}
             <TouchableOpacity style={styles.supportBtn} onPress={refresh} activeOpacity={0.85}>
@@ -401,6 +418,7 @@ function ToggleRow({ label, value, onChange }: { label: string; value: boolean; 
 }
 
 const styles = StyleSheet.create({
+  safetyNote: { fontSize: 12.5, color: dash.inkSoft, lineHeight: 18, backgroundColor: '#F4F0EA', borderRadius: 10, padding: 10 },
   loadingWrap: { paddingVertical: 40, alignItems: 'center' },
   card: {
     backgroundColor: dash.card,

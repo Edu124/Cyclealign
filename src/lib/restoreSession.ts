@@ -49,6 +49,7 @@ export async function restoreFromCloud(): Promise<boolean> {
     cycleLengthRange: profile.cycleLengthRange ?? keep?.cycleLengthRange,
     cycleLengthPreference: profile.cycleLengthPreference ?? keep?.cycleLengthPreference,
     periodDurationPreference: profile.periodDurationPreference ?? keep?.periodDurationPreference,
+    accountType: profile.accountType ?? keep?.accountType,
   });
   cycleLogs.forEach((l) => app.addCycleLog(l));
   app.completeOnboarding();

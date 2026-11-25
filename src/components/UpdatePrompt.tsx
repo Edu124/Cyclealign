@@ -9,9 +9,9 @@ import { palette, radius, shadow, spacing } from '@/theme';
 /** Right after launch she has not started anything yet, so switching code is invisible. */
 const LAUNCH_WINDOW_MS = 20_000;
 
-/** Screens where a reload loses nothing: the splash gate, the welcome screen, Home. */
+/** Screens where a reload loses nothing: the splash gate, the welcome screen, Home, Partner Home. */
 export function isSafeToReload(pathname: string): boolean {
-  return pathname === '/' || pathname === '/onboarding/welcome' || pathname === '/today';
+  return pathname === '/' || pathname === '/onboarding/welcome' || pathname === '/today' || pathname === '/partner';
 }
 
 /**

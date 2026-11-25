@@ -104,6 +104,7 @@ function useCloudHydration() {
           ...profile,
           cycleLengthPreference: profile.cycleLengthPreference ?? keep?.cycleLengthPreference,
           periodDurationPreference: profile.periodDurationPreference ?? keep?.periodDurationPreference,
+          accountType: profile.accountType ?? keep?.accountType,
         });
         // A complete cloud profile means onboarding finished on some device —
         // never send a returning user through onboarding again.
@@ -211,6 +212,7 @@ export default function RootLayout() {
             <Stack.Screen name="ai-coach"          options={{ animation: 'slide_from_bottom' }} />
             <Stack.Screen name="flash-sale"        options={{ animation: 'slide_from_bottom' }} />
             <Stack.Screen name="check-in"          options={{ animation: 'slide_from_bottom' }} />
+            <Stack.Screen name="partner" />
             <Stack.Screen name="notification-settings" options={{ animation: 'slide_from_right' }} />
             <Stack.Screen name="notification-debug" options={{ animation: 'slide_from_right' }} />
           </Stack>

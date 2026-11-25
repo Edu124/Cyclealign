@@ -21,12 +21,18 @@ import {
   CAPACITY_TO_PHASE_KEY,
   adaptiveTone,
   capacityPhaseForDate,
+  firstName,
   isToughDay,
+  outlookAllowed,
+  partnerOutlook,
   pickAdaptiveMessage,
   pickPartnerMessage,
   resolveModeFromAnswers,
   shouldRefreshLink,
 } from '../_shared/partnerDigest.ts';
+
+// Columns added in migration 0019; dropped from the write if not there yet.
+const NEW_COLUMNS = ['sharer_name', 'shared_energy', 'shared_mood', 'shared_outlook'];
 
 const STALE_AFTER_HOURS = 20;
 
@@ -69,7 +75,7 @@ Deno.serve(async (req) => {
 
   const { data: links, error } = await supabase
     .from('partner_links')
-    .select('id, user_id, share_phase, share_tough_day, shared_phase, shared_tough_day, shared_message, shared_updated_at')
+    .select('*')
     .eq('status', 'active');
   if (error) return json({ error: error.message }, 500);
 
@@ -79,7 +85,7 @@ Deno.serve(async (req) => {
   for (const link of links ?? []) {
     try {
       const [{ data: profile }, { data: cycles }, { data: todaysLog }] = await Promise.all([
-        supabase.from('profiles').select('avg_cycle_length, avg_period_length, cycle_regularity, health_context').eq('id', link.user_id).maybeSingle(),
+        supabase.from('profiles').select('*').eq('id', link.user_id).maybeSingle(),
         supabase.from('cycle_logs').select('start_date').eq('user_id', link.user_id).order('start_date', { ascending: false }),
         supabase.from('daily_logs').select('energy, mood, sleep_quality').eq('user_id', link.user_id).eq('date_iso', todayISO).maybeSingle(),
       ]);
@@ -92,7 +98,13 @@ Deno.serve(async (req) => {
         shared_tough_day: boolean | null;
         shared_message: string | null;
         shared_updated_at: string;
+        [extra: string]: unknown;
       };
+      // Only what she switched on: her first name, and today's energy/mood when "Energy & mood detail" is on.
+      const energyMood = link.share_energy_mood && todaysLog
+        ? { shared_energy: todaysLog.energy ?? null, shared_mood: todaysLog.mood ?? null }
+        : { shared_energy: null, shared_mood: null };
+      const extras = { sharer_name: firstName(profile?.name), ...energyMood };
       let phaseForPreview: string | null = null;
       let toughForPreview = false;
 
@@ -111,6 +123,8 @@ Deno.serve(async (req) => {
           shared_tough_day: link.share_tough_day ? toughForPreview : null,
           shared_message: link.share_tough_day ? pickAdaptiveMessage(tone, todayISO) : null,
           shared_updated_at: new Date().toISOString(),
+          ...extras,
+          shared_outlook: null,
         };
       } else {
         if (!profile || starts.length === 0) {
@@ -132,6 +146,23 @@ Deno.serve(async (req) => {
           shared_tough_day: link.share_tough_day ? toughDay : null,
           shared_message: link.share_tough_day ? pickPartnerMessage(phase, toughDay, todayISO) : null,
           shared_updated_at: new Date().toISOString(),
+          ...extras,
+          shared_outlook:
+            link.share_phase &&
+            outlookAllowed({
+              cycleRegularity: profile.cycle_regularity,
+              healthContext: profile.health_context,
+              cycleLengthPreference: profile.cycle_length_preference,
+              periodStarts: starts,
+            })
+              ? partnerOutlook({
+                  lastPeriodStart: starts[0],
+                  avgCycleLength: profile.avg_cycle_length,
+                  avgPeriodLength: profile.avg_period_length,
+                  periodStarts: starts,
+                  todayISO,
+                })
+              : null,
         };
       }
 
@@ -151,7 +182,12 @@ Deno.serve(async (req) => {
         continue;
       }
 
-      const { error: upErr } = await supabase.from('partner_links').update(patch).eq('id', link.id);
+      let { error: upErr } = await supabase.from('partner_links').update(patch).eq('id', link.id);
+      if (upErr && /column|schema cache/i.test(upErr.message ?? '')) {
+        // Migration 0019 not run yet: write only the original columns.
+        const legacy = Object.fromEntries(Object.entries(patch).filter(([k]) => !NEW_COLUMNS.includes(k)));
+        ({ error: upErr } = await supabase.from('partner_links').update(legacy).eq('id', link.id));
+      }
       if (upErr) throw upErr;
       result.updated++;
     } catch (e) {
