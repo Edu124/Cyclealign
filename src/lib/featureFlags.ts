@@ -15,9 +15,11 @@ export interface FeatureFlags {
   rhythmOnboarding: boolean;
   /** The in-app "rate CycleAlign" prompt. */
   ratingPrompt: boolean;
+  /** Meta (Facebook) ad measurement events. */
+  metaEvents: boolean;
 }
 
-export const DEFAULT_FLAGS: FeatureFlags = { rhythmOnboarding: true, ratingPrompt: true };
+export const DEFAULT_FLAGS: FeatureFlags = { rhythmOnboarding: true, ratingPrompt: true, metaEvents: true };
 
 interface State extends FeatureFlags {
   apply: (patch: Partial<FeatureFlags>) => void;

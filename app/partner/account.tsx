@@ -18,6 +18,7 @@ import { resetNotificationsForSignOut } from '@/lib/notify/service';
 import type { Profile } from '@/types/models';
 import { palette, spacing } from '@/theme';
 import { fonts } from '@/theme/fonts';
+import { logMetaEvent } from '@/lib/ads/meta';
 
 function notify(msg: string) {
   if (Platform.OS === 'web') window.alert(msg);
@@ -111,6 +112,7 @@ export default function PartnerAccount() {
         setErrors({ email: res.error });
         return;
       }
+      logMetaEvent('registration', 'email');
     }
     await finish(name);
     setLoading(false);
@@ -128,6 +130,7 @@ export default function PartnerAccount() {
       notify(res.error ?? 'Sign-in failed');
       return;
     }
+    logMetaEvent('registration', p);
     await finish(name || res.name || 'Partner');
     setLoading(false);
   }

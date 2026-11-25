@@ -24,6 +24,7 @@ import { isSupabaseConfigured } from '@/lib/supabase';
 import type { CycleLog, Profile } from '@/types/models';
 import { palette, spacing } from '@/theme';
 import { rhythmToProfile } from '@/lib/rhythm';
+import { logMetaEvent } from '@/lib/ads/meta';
 
 function notify(msg: string) {
   // window.alert works on web; Alert.alert works on iOS/Android. The old
@@ -139,6 +140,7 @@ export default function AccountStep() {
     saveLocally(profile, log);
     await syncToSupabase(profile, log);
     sendWelcomeNotification(profile.name);
+    logMetaEvent('registration', 'email');
     setLoading(false);
     goHome();
   };
@@ -153,6 +155,7 @@ export default function AccountStep() {
     setLoading(false);
     if (!res.ok) { notify(res.error ?? 'Sign-in failed'); return; }
     completedRef.current = true;
+    logMetaEvent('registration', p);
     const { profile, log } = buildProfileAndLog(res.name);
     saveLocally(profile, log);
     await syncToSupabase(profile, log);

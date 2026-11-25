@@ -8,6 +8,8 @@ import { ReferralCloseNudge } from '@/components/exit/ReferralCloseNudge';
 import { NotificationPopupHost } from '@/components/notify/NotificationPopupHost';
 import { RatingPromptHost } from '@/components/notify/RatingPromptHost';
 import { useNotificationSync } from '@/lib/notify/useNotifications';
+import { useEffect } from 'react';
+import { askTrackingOnce } from '@/lib/ads/meta';
 import { useIsV2 } from '@/lib/hooks/useIsV2';
 import { dash } from '@/theme';
 
@@ -25,6 +27,12 @@ export default function TabsLayout() {
   useNotificationSync();
   // Partner accounts never see the cycle tabs (e.g. after signing in).
   const isPartner = useAppStore((s) => s.profile?.accountType === 'partner');
+  // iPhone: Apple's "Allow tracking?" once, after onboarding — never during it.
+  useEffect(() => {
+    if (isPartner) return;
+    const t = setTimeout(askTrackingOnce, 3000);
+    return () => clearTimeout(t);
+  }, [isPartner]);
   // Grow the bottom padding with the device's real safe-area inset so the tab
   // bar never sits under (or overlaps) the phone's own nav buttons/gesture bar.
   const bottomPadding =

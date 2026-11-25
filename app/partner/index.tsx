@@ -43,6 +43,7 @@ import { useNotificationPrefs } from '@/lib/stores/useNotificationPrefs';
 import { useSession } from '@/lib/stores/useSession';
 import { requestPushPermission, resetNotificationsForSignOut } from '@/lib/notify/service';
 import { signOut } from '@/lib/auth';
+import { askTrackingOnce } from '@/lib/ads/meta';
 import { deleteAccountData } from '@/lib/sync';
 import { fromISODate } from '@/lib/dates';
 import { dash, phaseBanner } from '@/theme';
@@ -149,6 +150,13 @@ export default function PartnerHome() {
   useEffect(() => {
     syncPartnerReminders(reminder.enabled === true && link?.status === 'active', reminder.dailyHour, reminder.dailyMinute);
   }, [reminder.enabled, reminder.dailyHour, reminder.dailyMinute, link?.status]);
+
+  // iPhone: Apple's "Allow tracking?" once, after sign-up.
+  useEffect(() => {
+    if (isPreview) return;
+    const t = setTimeout(askTrackingOnce, 3000);
+    return () => clearTimeout(t);
+  }, []);
 
   async function toggleReminder(v: boolean) {
     reminder.set({ enabled: v });

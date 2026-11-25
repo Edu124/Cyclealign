@@ -12,6 +12,7 @@ import { useSettings } from '@/lib/stores/useSettings';
 import { useDailyLog } from '@/lib/stores/useDailyLog';
 import { useOnboarding } from '@/lib/stores/useOnboarding';
 import { resetNotificationsForSignOut } from '@/lib/notify/service';
+import { logMetaEvent } from '@/lib/ads/meta';
 
 export default function SignUp() {
   const [name, setName] = useState('');
@@ -31,6 +32,7 @@ export default function SignUp() {
       Alert.alert('Could not sign up', res.error);
       return;
     }
+    logMetaEvent('registration', 'email');
     if (res.hasSession) {
       // "Confirm email" is off on this Supabase project — the account is
       // active immediately, so continue straight into onboarding instead of

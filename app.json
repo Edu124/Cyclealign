@@ -1,4 +1,4 @@
-﻿{
+{
   "expo": {
     "name": "CycleAlign",
     "slug": "cyclealign",
@@ -31,7 +31,10 @@
     },
     "android": {
       "package": "com.cyclealign.app",
-      "permissions": ["android.permission.POST_NOTIFICATIONS", "android.permission.SCHEDULE_EXACT_ALARM"],
+      "permissions": [
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.SCHEDULE_EXACT_ALARM"
+      ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon.png",
         "backgroundColor": "#F7F4EF"
@@ -64,7 +67,26 @@
           "calendarPermission": "CycleAlign reads your calendar events to score them against your cycle phase. It only changes an event when you ask it to move one to a better day."
         }
       ],
-      "expo-apple-authentication"
+      "expo-apple-authentication",
+      [
+        "react-native-fbsdk-next",
+        {
+          "appID": "1617909972755978",
+          "clientToken": "b23e116203d47194cfcf03b96f9615fe",
+          "displayName": "CycleAlign",
+          "scheme": "fb1617909972755978",
+          "isAutoInitEnabled": false,
+          "autoLogAppEventsEnabled": false,
+          "advertiserIDCollectionEnabled": false,
+          "iosUserTrackingPermission": false
+        }
+      ],
+      [
+        "expo-tracking-transparency",
+        {
+          "userTrackingPermission": "This lets CycleAlign measure which of our ads brought you here. We never share your cycle, period or any health data."
+        }
+      ]
     ],
     "updates": {
       "url": "https://u.expo.dev/2a32fbd2-2396-48ab-bcd9-cfe4e3d053a6",

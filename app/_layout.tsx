@@ -25,6 +25,7 @@ import { pullState, pushCycleLog, pushProfile } from '@/lib/sync';
 import { isCompleteProfile } from '@/lib/restoreSession';
 import { useNotificationListeners } from '@/lib/notify/useNotifications';
 import { refreshFeatureFlags } from '@/lib/featureFlags';
+import { startMeta } from '@/lib/ads/meta';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -165,6 +166,8 @@ export default function RootLayout() {
   useNotificationListeners();
   useEffect(() => {
     refreshFeatureFlags();
+    // Meta ad measurement (install / app open). No-op on builds without the SDK.
+    startMeta();
   }, []);
 
   useEffect(() => {
