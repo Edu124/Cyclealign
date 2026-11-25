@@ -31,7 +31,7 @@
     },
     "android": {
       "package": "com.cyclealign.app",
-      "permissions": ["android.permission.POST_NOTIFICATIONS"],
+      "permissions": ["android.permission.POST_NOTIFICATIONS", "android.permission.SCHEDULE_EXACT_ALARM"],
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon.png",
         "backgroundColor": "#F7F4EF"

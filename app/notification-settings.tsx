@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import * as Updates from 'expo-updates';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNotificationPrefs } from '@/lib/stores/useNotificationPrefs';
@@ -146,6 +147,8 @@ export default function NotificationSettings() {
                 onChange={(v) => prefs.set({ descriptivePreviews: v })}
               />
             </View>
+
+            {Platform.OS === 'android' && <AndroidDelivery />}
           </>
         )}
 
@@ -162,6 +165,61 @@ export default function NotificationSettings() {
         )}
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+/** Builds 1.1.5+ declare SCHEDULE_EXACT_ALARM, so Android can be asked to deliver on time. */
+function hasExactAlarmPermissionBuild(): boolean {
+  const v = (Updates.runtimeVersion ?? '').split('.').map(Number);
+  if (v.length < 3 || v.some(Number.isNaN)) return false;
+  return v[0] > 1 || (v[0] === 1 && (v[1] > 1 || (v[1] === 1 && v[2] >= 5)));
+}
+
+async function openAndroidSetting(action: string) {
+  try {
+    await Linking.sendIntent(action);
+  } catch {
+    Linking.openSettings();
+  }
+}
+
+/**
+ * Android delivers scheduled reminders late (or drops them) unless the app may
+ * use exact alarms and isn't being stopped by battery saving. These are the
+ * phone's own settings; we can only open them.
+ */
+function AndroidDelivery() {
+  return (
+    <>
+      <Text style={styles.sectionLabel}>GETTING REMINDERS LATE OR NOT AT ALL?</Text>
+      <View style={styles.card}>
+        {hasExactAlarmPermissionBuild() && (
+          <>
+            <Text style={styles.rowTitle}>Allow on-time reminders</Text>
+            <Text style={styles.rowDesc}>
+              In “Alarms & reminders”, switch CycleAlign on so your message arrives at the time you chose.
+            </Text>
+            <Pressable onPress={() => openAndroidSetting('android.settings.REQUEST_SCHEDULE_EXACT_ALARM')} hitSlop={8}>
+              <Text style={styles.link}>Open Alarms & reminders</Text>
+            </Pressable>
+            <View style={styles.divider} />
+          </>
+        )}
+        <Text style={styles.rowTitle}>Turn off battery optimisation</Text>
+        <Text style={styles.rowDesc}>
+          Find CycleAlign and choose “Don't optimise” (or “Unrestricted”), so the phone doesn't hold reminders back.
+        </Text>
+        <Pressable onPress={() => openAndroidSetting('android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS')} hitSlop={8}>
+          <Text style={styles.link}>Open battery settings</Text>
+        </Pressable>
+        <View style={styles.divider} />
+        <Text style={styles.rowDesc}>
+          On Xiaomi, Redmi, Oppo, Vivo, Realme and OnePlus phones, also allow “Autostart” / background activity for
+          CycleAlign in the phone's settings, and avoid swiping CycleAlign away from recent apps — some phones clear its
+          reminders when you do. Opening CycleAlign once plans the next four weeks again.
+        </Text>
+      </View>
+    </>
   );
 }
 

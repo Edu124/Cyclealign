@@ -79,7 +79,9 @@ VALUES ('notification_library', $lib$
     "quietEndHour": 8,
     "dailyCap": 2,
     "rotationDays": 5,
-    "planDays": 7,
+    "planDays": 28,
+    "reminderDays": 14,
+    "maxPending": 56,
     "staleAfterDaysPastDue": 7,
     "neutralLockBody": "Tap to open today's guidance in CycleAlign."
   },
@@ -452,6 +454,17 @@ VALUES ('notification_library', $lib$
       "topic": "self-care",
       "title": "A calmer evening",
       "body": "If you can, give yourself a slower evening tonight. Small routines can make rest easier.",
+      "cta": "Open today's guidance",
+      "link": "today"
+    },
+    {
+      "id": "keep_alive",
+      "version": 1,
+      "type": "daily_guidance",
+      "trigger": "keepalive",
+      "topic": "setup",
+      "title": "Keep your daily tips coming",
+      "body": "Open CycleAlign for a moment so it can plan your next few weeks of guidance.",
       "cta": "Open today's guidance",
       "link": "today"
     },

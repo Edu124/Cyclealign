@@ -350,7 +350,12 @@ export function buildPlan(input: PlanInput): Plan {
       let at = localTime(date, prefs.dailyHour, prefs.dailyMinute);
       // Quiet hours: queue to the end of the quiet window, same day.
       if (inQuietHours(at.getHours(), config)) at = localTime(date, config.quietEndHour, 0);
-      const m = selectDailyMessage(library, ctx, history);
+      // The last planned day asks her to open the app, which re-plans the next weeks.
+      const keepAlive =
+        offset === config.planDays - 1 && config.planDays >= 14
+          ? library.messages.find((x) => x.trigger === 'keepalive' && !x.paused)
+          : undefined;
+      const m = keepAlive ?? selectDailyMessage(library, ctx, history);
       if (!m) {
         result.skips.push({ localDate: date, type: 'daily_guidance', reason: 'no_suitable_content' });
       } else if (at.getTime() <= now.getTime()) {
@@ -367,7 +372,9 @@ export function buildPlan(input: PlanInput): Plan {
     const reminder = (type: NotificationType) =>
       library.messages.find((m) => m.type === type && m.trigger === 'reminder' && !m.paused);
 
-    if (prefs.periodConfirm) {
+    const remindersOn = offset < (config.reminderDays ?? config.planDays);
+
+    if (prefs.periodConfirm && remindersOn) {
       const p = predictOn(input.cycle, date);
       const m = reminder('period_confirmation');
       const regular = ctx.confidence === 'low' || ctx.confidence === 'ok';
@@ -381,7 +388,7 @@ export function buildPlan(input: PlanInput): Plan {
       }
     }
 
-    if (prefs.eveningCheckin) {
+    if (prefs.eveningCheckin && remindersOn) {
       const m = reminder('symptom_checkin');
       if (!m) {
         // paused centrally

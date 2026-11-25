@@ -24,7 +24,9 @@ export type Trigger =
   | 'mood_missing'
   | 'phase'
   | 'general'
-  | 'reminder';
+  | 'reminder'
+  /** Only on the last planned day: a nudge to open the app so the plan is renewed. */
+  | 'keepalive';
 
 /** Where tapping a notification goes. Resolved to a real route in deepLinks.ts. */
 export type LinkKey =
@@ -71,7 +73,12 @@ export interface NotificationConfig {
   quietEndHour: number;
   dailyCap: number;
   rotationDays: number;
+  /** How many days ahead the daily message is scheduled (the app re-plans on every open). */
   planDays: number;
+  /** Optional reminders are scheduled this many days ahead. */
+  reminderDays: number;
+  /** Upper limit of queued notifications (iOS keeps at most 64 per app). */
+  maxPending: number;
   staleAfterDaysPastDue: number;
   neutralLockBody: string;
 }
@@ -121,5 +128,9 @@ export function parseLibrary(raw: unknown): NotificationLibrary | null {
   (Object.keys(config) as (keyof NotificationConfig)[]).forEach((k) => {
     if (typeof cfg[k] === typeof config[k]) (config as Record<string, unknown>)[k] = cfg[k];
   });
+  // A short plan stops notifications for anyone who doesn't open the app for
+  // a while — never let a remote copy (e.g. an older seed) shrink it below 2 weeks.
+  config.planDays = Math.max(14, Math.min(28, config.planDays));
+  config.maxPending = Math.max(10, Math.min(60, config.maxPending));
   return { version: r.version, config, messages };
 }

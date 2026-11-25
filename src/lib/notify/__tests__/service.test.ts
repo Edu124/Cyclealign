@@ -41,6 +41,9 @@ import type { SyncArgs } from '../service';
 import { cancelAllNotifications, claimExtraSlot, resetNotificationsForSignOut, syncNotifications } from '../service';
 import { useNotificationLedger } from '@/lib/stores/useNotificationLedger';
 import { useNotificationPrefs } from '@/lib/stores/useNotificationPrefs';
+import { BUNDLED_LIBRARY } from '../library';
+
+const DAYS = BUNDLED_LIBRARY.config.planDays;
 
 const NOW = new Date(2026, 10, 11, 7, 0, 0);
 const TODAY = '2026-11-11';
@@ -82,9 +85,9 @@ it('AT-06: running the job repeatedly never duplicates a notification', async ()
   await syncNotifications(args());
   await syncNotifications(args());
   expect(Array.from(mockQueue.keys())).toEqual(first);
-  expect(first).toHaveLength(7);
+  expect(first).toHaveLength(DAYS);
   // Unchanged items are not even re-sent to the OS.
-  expect(mockScheduleCalls).toBe(7);
+  expect(mockScheduleCalls).toBe(DAYS);
 });
 
 it('AT-05: at most the daily cap per day in the OS queue', async () => {
@@ -100,7 +103,7 @@ it('AT-05: at most the daily cap per day in the OS queue', async () => {
 it('retries a transient failure once, then logs it', async () => {
   mockFailNext = 1;
   await syncNotifications(args());
-  expect(mockQueue.size).toBe(7);
+  expect(mockQueue.size).toBe(DAYS);
   mockFailNext = 2;
   mockQueue.clear();
   useNotificationLedger.getState().reset();
@@ -113,7 +116,7 @@ it('AT-10: no push without OS permission, but the plan is kept for in-app', asyn
   await syncNotifications(args());
   expect(mockQueue.size).toBe(0);
   const items = Object.values(useNotificationLedger.getState().items);
-  expect(items).toHaveLength(7);
+  expect(items).toHaveLength(DAYS);
   expect(items.every((i) => !i.pushScheduled)).toBe(true);
   expect(useNotificationLedger.getState().lastSync?.permission).toBe('denied');
 });
@@ -124,7 +127,7 @@ it('AT-11: a corrected period date replaces queued content under the same id', a
   const before = mockQueue.get(id)!.content.data.contentId;
   await syncNotifications(args(2));
   expect(mockQueue.get(id)!.content.data.contentId).not.toBe(before);
-  expect(mockQueue.size).toBe(7);
+  expect(mockQueue.size).toBe(DAYS);
   expect(useNotificationLedger.getState().events.some((e) => e.status === 'replaced')).toBe(true);
 });
 
@@ -156,6 +159,20 @@ it('AT-16: events carry ids and statuses, never message text', async () => {
     expect(Object.keys(e)).not.toContain('title');
     expect(Object.keys(e)).not.toContain('body');
   });
+});
+
+it('plans four weeks ahead, so reminders keep coming when the app is not opened', async () => {
+  await syncNotifications(args());
+  const dates = Array.from(mockQueue.values()).map((r) => r.content.data.localDate as string).sort();
+  expect(DAYS).toBe(28);
+  expect(dates[0]).toBe(TODAY);
+  expect(dates[dates.length - 1]).toBe(addDaysISO(TODAY, DAYS - 1));
+});
+
+it('never queues more than the per-app limit, even with every reminder on', async () => {
+  await syncNotifications(args(8, { eveningCheckin: true, periodConfirm: true }));
+  expect(mockQueue.size).toBeLessThanOrEqual(BUNDLED_LIBRARY.config.maxPending);
+  expect(mockQueue.size).toBeLessThanOrEqual(60);
 });
 
 it('sign-out clears the queue, the ledger and the preferences', async () => {

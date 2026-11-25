@@ -205,7 +205,11 @@ async function runSync(args: SyncArgs): Promise<void> {
     } catch {}
   }
 
-  const desired = plan.items.filter((i) => i.channel === 'push' && pushAllowed);
+  // Soonest first, within the queue limit (iOS keeps at most 64 per app).
+  const desired = plan.items
+    .filter((i) => i.channel === 'push' && pushAllowed)
+    .sort((a, b) => a.at - b.at)
+    .slice(0, lib.config.maxPending ?? 56);
   const desiredIds = new Set(desired.map((i) => i.eventId));
 
   // Cancel or replace anything stale in the OS queue.

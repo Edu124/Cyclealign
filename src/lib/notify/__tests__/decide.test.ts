@@ -198,6 +198,26 @@ describe('AT-05 / AT-06 daily cap and duplicate prevention', () => {
     expect(plan.items).toHaveLength(cfg.planDays);
     expect(plan.items.every((i) => i.type === 'daily_guidance')).toBe(true);
   });
+
+  it('asks her to open the app on the last planned day, so the plan is renewed', () => {
+    const plan = buildPlan(input());
+    const last = plan.items[plan.items.length - 1];
+    expect(last.localDate).toBe(addDaysISO(TODAY, cfg.planDays - 1));
+    expect(last.contentId).toBe('keep_alive');
+    expect(plan.items.filter((i) => i.contentId === 'keep_alive')).toHaveLength(1);
+  });
+
+  it('schedules optional reminders only for the first two weeks', () => {
+    const plan = buildPlan(input({ dailyLogs: {}, prefs: { ...input().prefs, eveningCheckin: true } }));
+    const checkins = plan.items.filter((i) => i.type === 'symptom_checkin').map((i) => i.localDate);
+    expect(checkins.length).toBe(cfg.reminderDays);
+    expect(checkins.every((d) => d < addDaysISO(TODAY, cfg.reminderDays))).toBe(true);
+  });
+
+  it('a remote library can never shrink the plan below two weeks', () => {
+    const parsed = parseLibrary({ ...lib, config: { ...cfg, planDays: 7 } })!;
+    expect(parsed.config.planDays).toBe(14);
+  });
 });
 
 describe('AT-09 quiet hours and timing', () => {
