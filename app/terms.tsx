@@ -27,7 +27,7 @@ const SECTIONS: Section[] = [
   },
   {
     title: '5. Privacy & Data',
-    body: `Your cycle and health data is processed primarily on your device. If you create an account, certain data — including your profile answers and any check-in details you add, such as sleep, focus, symptoms and bleeding — is synced to our secure servers (Supabase) solely to provide the service. We treat this as sensitive health-related information. We do not sell, rent or share your personal data with third parties for marketing purposes, and nothing about your health appears in Community or Partner Mode unless you choose to share it. You can delete all your data at any time from Privacy Settings → Delete all my data. Full details are in our Privacy Policy.`,
+    body: `Your cycle and health data is processed primarily on your device. If you create an account, certain data — including your profile answers and any check-in details you add, such as sleep, focus, symptoms and bleeding — is synced to our secure servers (Supabase) solely to provide the service. We treat this as sensitive health-related information. We do not sell or rent your personal data, and your health data is never shared with advertisers or used for advertising. To measure our own ads, we share basic app events (app installs, app opens and account sign-ups) and your device's advertising identifier (on iPhone, only if you allow tracking) with Meta Platforms. Nothing about your health appears in Community or Partner Mode unless you choose to share it. You can delete all your data at any time from Privacy Settings → Delete all my data. Full details are in our Privacy Policy.`,
   },
   {
     title: '6. Subscription & Billing',

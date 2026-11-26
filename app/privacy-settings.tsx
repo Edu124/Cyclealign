@@ -100,8 +100,10 @@ export default function PrivacySettings() {
               <View style={styles.gdprText}>
                 <Text style={styles.gdprTitle}>Partner Mode</Text>
                 <Text style={styles.gdprDesc}>
-                  Your partner sees only what you switch on in the Circle tab — never your logs,
-                  symptoms or calendar.
+                  Your partner sees only what you switch on in the Circle tab: your first name, a
+                  short message about how you're doing, and if you choose, your cycle phase, a 7-day
+                  outlook and today's energy and mood. Never your logs, symptoms, notes or calendar.
+                  You can turn sharing off or disconnect at any time.
                 </Text>
               </View>
             </View>
@@ -112,6 +114,18 @@ export default function PrivacySettings() {
                 <Text style={styles.gdprDesc}>
                   The coach is told how you're doing today (like energy, sleep and focus). It never
                   receives your calendar events.
+                </Text>
+              </View>
+            </View>
+            <View style={styles.gdprRow}>
+              <Text style={styles.gdprBullet}>📣</Text>
+              <View style={styles.gdprText}>
+                <Text style={styles.gdprTitle}>Measuring our ads</Text>
+                <Text style={styles.gdprDesc}>
+                  When you install or open CycleAlign, or create an account, we let Meta (Facebook)
+                  know so we can see which of our ads work. On iPhone, your device's advertising ID
+                  is used only if you allow tracking. Meta never receives your cycle, periods,
+                  symptoms, mood, check-ins or anything you share with your partner.
                 </Text>
               </View>
             </View>
@@ -246,8 +260,8 @@ export default function PrivacySettings() {
 
         <Animated.View entering={FadeInDown.delay(300).duration(400)} style={styles.footer}>
           <Text style={styles.footerText}>
-            Your data is computed on-device and never sold. We only sync what is necessary
-            for your account.
+            Your data is computed on-device and never sold, and your health data is never used
+            for advertising. We only sync what is necessary for your account.
           </Text>
         </Animated.View>
       </ScrollView>
