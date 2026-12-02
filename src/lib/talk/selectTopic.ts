@@ -46,8 +46,11 @@ export function selectFeaturedTopic(input: {
   phase: PhaseKey | null;
   history: TopicHistoryEntry[];
   todayISO: string;
+  /** Configurable in Talk settings (60–90); defaults to ROTATION_DAYS. */
+  rotationDays?: number;
 }): WeeklyTopic | null {
   const { topics, phase, history, todayISO } = input;
+  const rotationDays = input.rotationDays ?? ROTATION_DAYS;
   if (topics.length === 0) return null;
 
   const pinned = topics.filter((t) => t.isPinned).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -71,7 +74,7 @@ export function selectFeaturedTopic(input: {
   }
   const fresh = pool.filter((t) => {
     const seen = lastShown.get(t.id);
-    return !seen || daysBetweenISO(seen, todayISO) >= ROTATION_DAYS;
+    return !seen || daysBetweenISO(seen, todayISO) >= rotationDays;
   });
   let candidates = fresh.length ? fresh : [...pool].sort((a, b) => (lastShown.get(a.id) ?? '').localeCompare(lastShown.get(b.id) ?? ''));
 

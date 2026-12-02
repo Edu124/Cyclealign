@@ -8,14 +8,30 @@ interface Props {
   topic: WeeklyTopic;
   replyCount: number;
   onReply: () => void;
+  /** Admin preview: shows the card exactly, but nothing can be voted or sent. */
+  preview?: boolean;
 }
 
-export function WeeklyTopicCard({ topic, replyCount, onReply }: Props) {
+const PHASE_TAG: Record<string, string> = {
+  menstrual: 'Menstrual',
+  follicular: 'Follicular',
+  ovulation: 'Ovulatory window',
+  luteal: 'Luteal',
+};
+
+/** "Luteal", "Menstrual & Luteal" — nothing for all-phases topics. */
+export function phaseTagLabel(tags: WeeklyTopic['phaseTags']): string | null {
+  const named = (tags ?? []).filter((t) => t !== 'all').map((t) => PHASE_TAG[t]).filter(Boolean);
+  return named.length ? named.join(' & ') : null;
+}
+
+export function WeeklyTopicCard({ topic, replyCount, onReply, preview = false }: Props) {
   const format = topic.format ?? 'text';
   const hasPoll = format !== 'text' && !!topic.pollOptions && topic.pollOptions.length >= 2;
   // A poll-only topic, or one with responses switched off, has no written answers.
   const takesText = format !== 'poll' && topic.commentsEnabled !== false;
   const label = topic.isPinned ? 'Community pick' : 'This week';
+  const phaseTag = phaseTagLabel(topic.phaseTags);
 
   return (
     <Animated.View entering={FadeInDown.duration(400)} style={styles.card}>
@@ -27,12 +43,19 @@ export function WeeklyTopicCard({ topic, replyCount, onReply }: Props) {
           <Text style={styles.replyCount}>{replyCount} {replyCount === 1 ? 'voice' : 'voices'}</Text>
         )}
       </View>
+      {phaseTag && (
+        <Text style={styles.phaseTag} accessibilityLabel={`Topic for the ${phaseTag} phase. Phases are estimates and everyone is welcome.`}>
+          {phaseTag} phase topic · everyone welcome
+        </Text>
+      )}
 
       <Text style={styles.title} accessibilityRole="header">{topic.title}</Text>
 
       {topic.body ? <Text style={styles.body}>{topic.body}</Text> : null}
 
-      {hasPoll && <TopicPoll topicId={topic.id} options={topic.pollOptions!} onTellMore={takesText ? onReply : undefined} />}
+      {hasPoll && (
+        <TopicPoll topicId={topic.id} options={topic.pollOptions!} onTellMore={takesText ? onReply : undefined} preview={preview} />
+      )}
 
       {takesText && (
         <TouchableOpacity
@@ -50,6 +73,7 @@ export function WeeklyTopicCard({ topic, replyCount, onReply }: Props) {
 }
 
 const styles = StyleSheet.create({
+  phaseTag: { fontSize: 11.5, fontWeight: '600', color: dash.inkSoft },
   card: {
     backgroundColor: '#EFF5E9',
     borderRadius: 20,

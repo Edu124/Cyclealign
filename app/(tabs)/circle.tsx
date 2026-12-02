@@ -10,11 +10,19 @@ import {
 import { phaseToShare } from '@/lib/communityPrivacy';
 import { phaseReliability, resolveMode } from '@/lib/adaptive/mode';
 import { selectFeaturedTopic, weekKey } from '@/lib/talk/selectTopic';
-import { fetchIsCommunityAdmin, trackTalkEvent } from '@/lib/talk/api';
+import {
+  DEFAULT_TALK_SETTINGS,
+  fetchIsCommunityAdmin,
+  fetchNewRepliesToMine,
+  fetchTalkSettings,
+  trackTalkEvent,
+  type TalkSettings,
+} from '@/lib/talk/api';
 import { useTalkPrefs } from '@/lib/stores/useTalkPrefs';
 import { RepliesSheet } from '@/components/community/RepliesSheet';
 import { TopicsAdminSheet } from '@/components/community/TopicsAdminSheet';
 import { useEffect, useState } from 'react';
+import { useLocalSearchParams } from 'expo-router';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { TabScreen } from '@/components/ui';
 import { DopamineMenuCard } from '@/components/community/DopamineMenuCard';
@@ -49,15 +57,19 @@ export default function Circle() {
   const recordView = useTalkPrefs((s) => s.recordView);
   const [repliesFor, setRepliesFor] = useState<CommunityPost | null>(null);
   const [topicsAdminOpen, setTopicsAdminOpen] = useState(false);
-  const [isAdmin, setIsAdmin] = useState(false);
+  const [isAdminServer, setIsAdmin] = useState(false);
+  // Developer preview of the admin tools (?talkAdmin=1) — never in a release
+  // build, and the server still re-checks admin rights on every action.
+  const { talkAdmin } = useLocalSearchParams<{ talkAdmin?: string }>();
+  const isAdmin = isAdminServer || (__DEV__ && talkAdmin === '1');
+  const [talkSettings, setTalkSettings] = useState<TalkSettings>(DEFAULT_TALK_SETTINGS);
+  const [newReplies, setNewReplies] = useState<{ postId: string; count: number }[]>([]);
+  const repliesSeenAt = useTalkPrefs((s) => s.repliesSeenAt);
+  const markRepliesSeen = useTalkPrefs((s) => s.markRepliesSeen);
 
   const [activeTab, setActiveTab] = useState<Tab>('community');
   const [composerOpen, setComposerOpen] = useState(false);
   const [replyToTopic, setReplyToTopic] = useState(false);
-  const [adminModalOpen, setAdminModalOpen] = useState(false);
-  const [adminTitle, setAdminTitle] = useState('');
-  const [adminBody, setAdminBody] = useState('');
-  const [adminPosting, setAdminPosting] = useState(false);
 
   const today = todayISO();
   const mode = resolveMode(profile);
@@ -69,7 +81,9 @@ export default function Circle() {
   const phaseKey = ownPhase ?? 'follicular';
   // Talk only personalises on a phase it can trust: regular logs, not overdue.
   // Otherwise (no data, irregular, changing, overdue) it uses all-phases topics.
+  // An admin can pause phase personalisation for everyone (Talk settings).
   const talkPhase =
+    talkSettings.phasePersonalization &&
     ownPhase && prediction && !prediction.isOverdue && phaseReliability(profile, cycleLogs) === 'reliable'
       ? ownPhase
       : null;
@@ -80,15 +94,37 @@ export default function Circle() {
 
   useEffect(() => {
     fetchIsCommunityAdmin().then(setIsAdmin);
+    fetchTalkSettings().then(setTalkSettings);
   }, []);
+
+  // "New replies to your posts" — the in-app reply notification.
+  useEffect(() => {
+    if (!isSupabaseConfigured || activeTab !== 'community') return;
+    fetchNewRepliesToMine(repliesSeenAt).then(setNewReplies, () => {});
+  }, [activeTab, repliesSeenAt, posts.length]);
+  const newReplyTotal = newReplies.reduce((n, r) => n + r.count, 0);
+
+  function openNewReplies() {
+    const first = newReplies[0];
+    markRepliesSeen(new Date().toISOString());
+    setNewReplies([]);
+    const post = first ? posts.find((p) => p.id === first.postId) : undefined;
+    if (post) setRepliesFor(post);
+  }
 
   // This week's featured discussion for her (pinned > this week's pick > a new pick).
   useEffect(() => {
     if (!isSupabaseConfigured) return;
-    const featured = selectFeaturedTopic({ topics, phase: talkPhase, history: talkHistory, todayISO: today });
+    const featured = selectFeaturedTopic({
+      topics,
+      phase: talkPhase,
+      history: talkHistory,
+      todayISO: today,
+      rotationDays: talkSettings.rotationDays,
+    });
     setTopic(featured);
     if (featured) recordFeatured({ topicId: featured.id, weekKey: weekKey(today), shownOn: today });
-  }, [topics, talkPhase, today]);
+  }, [topics, talkPhase, today, talkSettings.rotationDays]);
 
   // One view per topic per day, for the team's participation numbers.
   useEffect(() => {
@@ -138,19 +174,7 @@ export default function Circle() {
     }
   }
 
-  async function handleAdminPost() {
-    if (!adminTitle.trim()) return;
-    setAdminPosting(true);
-    try {
-      await communityLib.createTopic(adminTitle.trim(), adminBody.trim());
-      await loadAll(phaseKey, today);
-      setAdminTitle('');
-      setAdminBody('');
-      setAdminModalOpen(false);
-    } finally {
-      setAdminPosting(false);
-    }
-  }
+
 
   function openComposer(replyMode: boolean) {
     setReplyToTopic(replyMode);
@@ -227,6 +251,23 @@ export default function Circle() {
       {/* ── COMMUNITY TAB ── */}
       {activeTab === 'community' && (
         <>
+          {/* In-app reply notification: someone answered one of her posts */}
+          {newReplyTotal > 0 && (
+            <TouchableOpacity
+              style={styles.newReplies}
+              onPress={openNewReplies}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel={`${newReplyTotal} new ${newReplyTotal === 1 ? 'reply' : 'replies'} to your posts. Open.`}
+            >
+              <Text style={styles.newRepliesEmoji}>💬</Text>
+              <Text style={styles.newRepliesText}>
+                {newReplyTotal} new {newReplyTotal === 1 ? 'reply' : 'replies'} to your {newReplies.length === 1 ? 'post' : 'posts'}
+              </Text>
+              <Text style={styles.newRepliesOpen}>Open →</Text>
+            </TouchableOpacity>
+          )}
+
           {/* Weekly Topic */}
           {topic && (
             <Animated.View entering={FadeInDown.delay(80).duration(400)}>
@@ -340,53 +381,13 @@ export default function Circle() {
       {topicsAdminOpen && (
         <TopicsAdminSheet
           onClose={() => setTopicsAdminOpen(false)}
-          onChanged={() => loadAll(phaseKey, today)}
-          onNewTopic={() => {
-            setTopicsAdminOpen(false);
-            setAdminModalOpen(true);
+          onChanged={() => {
+            loadAll(phaseKey, today);
+            fetchTalkSettings().then(setTalkSettings);
           }}
         />
       )}
 
-      {/* Admin: New Topic Modal */}
-      {adminModalOpen && (
-      <Modal visible animationType="slide" transparent onRequestClose={() => setAdminModalOpen(false)}>
-        <View style={styles.adminOverlay}>
-          <View style={styles.adminSheet}>
-            <Text style={styles.adminTitle}>Post a topic for everyone</Text>
-            <Text style={styles.adminHint}>It is pinned and shown to all members until you unpin it in Topics.</Text>
-            <TextInput
-              style={styles.adminInput}
-              placeholder="Topic question or prompt…"
-              placeholderTextColor={dash.muted}
-              value={adminTitle}
-              onChangeText={setAdminTitle}
-            />
-            <TextInput
-              style={[styles.adminInput, styles.adminInputMulti]}
-              placeholder="Optional description…"
-              placeholderTextColor={dash.muted}
-              value={adminBody}
-              onChangeText={setAdminBody}
-              multiline
-            />
-            <View style={styles.adminFooter}>
-              <TouchableOpacity onPress={() => setAdminModalOpen(false)}>
-                <Text style={styles.adminCancel}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.adminPostBtn, (!adminTitle.trim() || adminPosting) && styles.adminPostBtnDisabled]}
-                onPress={handleAdminPost}
-                disabled={!adminTitle.trim() || adminPosting}
-                activeOpacity={0.85}
-              >
-                <Text style={styles.adminPostBtnText}>{adminPosting ? 'Posting…' : 'Post Topic'}</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
-      )}
     </TabScreen>
   );
 }
@@ -399,7 +400,6 @@ const styles = StyleSheet.create({
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   adminBtn: { backgroundColor: '#F0ECEA', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 20 },
   adminBtnText: { fontSize: 13, fontWeight: '600', color: dash.inkSoft },
-  adminHint: { fontSize: 12.5, color: dash.inkSoft, lineHeight: 18 },
   composeBtn: { backgroundColor: dash.sage, width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   composeBtnText: { fontSize: 16 },
 
@@ -428,6 +428,20 @@ const styles = StyleSheet.create({
   tabBtnText: { fontSize: 13, fontWeight: '600', color: dash.muted },
   tabBtnTextActive: { color: dash.ink, fontWeight: '700' },
 
+  newReplies: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: '#EFF5E9',
+    borderColor: '#A8C293',
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  newRepliesEmoji: { fontSize: 18 },
+  newRepliesText: { flex: 1, fontSize: 14, fontWeight: '700', color: dash.ink },
+  newRepliesOpen: { fontSize: 13.5, fontWeight: '800', color: dash.sageDeep },
   sectionLabel: {
     fontSize: 13, fontWeight: '700', color: dash.inkSoft,
     textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 4,
@@ -439,14 +453,4 @@ const styles = StyleSheet.create({
   emptyText: { fontSize: 14, color: dash.muted, textAlign: 'center' },
 
   // Admin modal
-  adminOverlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.35)' },
-  adminSheet: { backgroundColor: dash.card, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, paddingBottom: 40, gap: 14 },
-  adminTitle: { fontSize: 17, fontWeight: '700', color: dash.ink },
-  adminInput: { fontSize: 15, color: dash.ink, backgroundColor: '#F9F6F1', borderRadius: 12, padding: 12 },
-  adminInputMulti: { minHeight: 80, textAlignVertical: 'top' },
-  adminFooter: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 16 },
-  adminCancel: { fontSize: 15, color: dash.muted },
-  adminPostBtn: { backgroundColor: dash.sage, paddingHorizontal: 20, paddingVertical: 10, borderRadius: 20 },
-  adminPostBtnDisabled: { backgroundColor: dash.line },
-  adminPostBtnText: { color: '#fff', fontWeight: '700', fontSize: 14 },
 });

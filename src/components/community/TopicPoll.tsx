@@ -9,6 +9,8 @@ interface Props {
   options: string[];
   /** Optional text follow-up ("Something else? Tell us more"). */
   onTellMore?: () => void;
+  /** Admin preview: options are shown but cannot be voted. */
+  preview?: boolean;
 }
 
 /**
@@ -16,7 +18,7 @@ interface Props {
  * double tap or retry is treated as the same vote). Totals appear only after
  * she has voted, and never show who voted for what.
  */
-export function TopicPoll({ topicId, options, onTellMore }: Props) {
+export function TopicPoll({ topicId, options, onTellMore, preview = false }: Props) {
   const localVote = useTalkPrefs((s) => s.votes[topicId]);
   const recordVote = useTalkPrefs((s) => s.recordVote);
   const [myVote, setMyVote] = useState<number | null>(localVote ?? null);
@@ -24,6 +26,7 @@ export function TopicPoll({ topicId, options, onTellMore }: Props) {
   const sending = useRef(false);
 
   useEffect(() => {
+    if (preview) return;
     let alive = true;
     (async () => {
       const vote = localVote ?? (await fetchMyVote(topicId));
@@ -38,7 +41,7 @@ export function TopicPoll({ topicId, options, onTellMore }: Props) {
   }, [topicId]);
 
   async function vote(index: number) {
-    if (myVote !== null || sending.current) return;
+    if (preview || myVote !== null || sending.current) return;
     sending.current = true;
     setMyVote(index);
     recordVote(topicId, index);

@@ -1,13 +1,26 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Modal, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Modal, Platform, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { dash, spacing } from '@/theme';
-import { fetchAllTopicsForAdmin, fetchModerationQueue, moderate, type AdminTopic, type QueueItem } from '@/lib/talk/api';
+import {
+  DEFAULT_TALK_SETTINGS,
+  fetchAllTopicsForAdmin,
+  fetchModerationQueue,
+  fetchTalkSettings,
+  fetchTopicStats,
+  moderate,
+  participationRate,
+  saveTalkSettings,
+  type AdminTopic,
+  type QueueItem,
+  type TalkSettings,
+  type TopicStats,
+} from '@/lib/talk/api';
+import { TopicEditorSheet } from './TopicEditorSheet';
 
 interface Props {
   onClose: () => void;
   /** Called after any change so the Talk screen reloads. */
   onChanged: () => void;
-  onNewTopic: () => void;
 }
 
 const STATUS_LABEL: Record<string, string> = {
@@ -26,18 +39,35 @@ const TAG_LABEL: Record<string, string> = {
  * community_topics: it goes live by itself at that time. New library topics are
  * added there too — no app release needed.
  */
-export function TopicsAdminSheet({ onClose, onChanged, onNewTopic }: Props) {
+export function TopicsAdminSheet({ onClose, onChanged }: Props) {
   const [topics, setTopics] = useState<AdminTopic[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [tab, setTab] = useState<'topics' | 'reports'>('topics');
   const [queue, setQueue] = useState<QueueItem[] | null>(null);
+  const [stats, setStats] = useState<Record<string, TopicStats>>({});
+  const [settings, setSettings] = useState<TalkSettings>(DEFAULT_TALK_SETTINGS);
+  const [settingsMsg, setSettingsMsg] = useState<string | null>(null);
+  /** null = closed, 'new' = new topic, otherwise the topic being edited. */
+  const [editing, setEditing] = useState<AdminTopic | 'new' | null>(null);
 
-  const load = () => fetchAllTopicsForAdmin().then(setTopics);
+  const load = () => {
+    fetchAllTopicsForAdmin().then(setTopics);
+    fetchTopicStats().then(setStats, () => {});
+  };
   const loadQueue = () => fetchModerationQueue().then(setQueue, () => setQueue([]));
   useEffect(() => {
     load();
     loadQueue();
+    fetchTalkSettings().then(setSettings);
   }, []);
+
+  async function updateSettings(patch: Partial<TalkSettings>) {
+    const next = { ...settings, ...patch };
+    setSettings(next);
+    const ok = await saveTalkSettings(next);
+    setSettingsMsg(ok ? 'Saved — applies the next time members open Talk.' : 'Could not save (run migration 0016, and check you are an admin).');
+    if (ok) onChanged();
+  }
 
   async function decide(item: QueueItem, status: 'visible' | 'hidden' | 'removed') {
     setBusy(item.id);
@@ -124,9 +154,40 @@ export function TopicsAdminSheet({ onClose, onChanged, onNewTopic }: Props) {
             </ScrollView>
           ) : (
           <>
-          <TouchableOpacity style={styles.newBtn} onPress={onNewTopic} accessibilityRole="button">
-            <Text style={styles.newBtnText}>+ Write a topic for everyone (pinned)</Text>
+          <TouchableOpacity style={styles.newBtn} onPress={() => setEditing('new')} accessibilityRole="button">
+            <Text style={styles.newBtnText}>+ New topic</Text>
           </TouchableOpacity>
+
+          <View style={styles.settingsCard}>
+            <View style={styles.settingRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.settingTitle}>Match topics to members' phase</Text>
+                <Text style={styles.meta}>Off = everyone gets all-phases topics (pause personalisation).</Text>
+              </View>
+              <Switch
+                value={settings.phasePersonalization}
+                onValueChange={(v) => updateSettings({ phasePersonalization: v })}
+                accessibilityLabel="Match topics to members' phase"
+                trackColor={{ true: dash.sage, false: dash.line }}
+                thumbColor="#FFFFFF"
+              />
+            </View>
+            <Text style={styles.settingTitle}>Don't repeat a question for</Text>
+            <View style={styles.actions}>
+              {[60, 75, 90].map((d) => (
+                <TouchableOpacity
+                  key={d}
+                  style={[styles.action, settings.rotationDays === d && styles.actionOn]}
+                  onPress={() => updateSettings({ rotationDays: d })}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: settings.rotationDays === d }}
+                >
+                  <Text style={[styles.actionText, settings.rotationDays === d && styles.actionTextOn]}>{d} days</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            {settingsMsg && <Text style={styles.meta}>{settingsMsg}</Text>}
+          </View>
 
           <ScrollView contentContainerStyle={{ gap: 10, paddingBottom: 24 }}>
             {topics === null ? (
@@ -157,11 +218,13 @@ export function TopicsAdminSheet({ onClose, onChanged, onNewTopic }: Props) {
                       .filter(Boolean)
                       .join(' · ')}
                   </Text>
+                  <StatsLine s={stats[t.id]} />
                   <View style={styles.actions}>
                     {busy === t.id ? (
                       <ActivityIndicator color={dash.sage} />
                     ) : (
                       <>
+                        <Action label="Edit" onPress={() => setEditing(t)} />
                         {t.isPinned ? (
                           <Action label="Unpin" onPress={() => act(t, 'unpin')} />
                         ) : (
@@ -184,7 +247,31 @@ export function TopicsAdminSheet({ onClose, onChanged, onNewTopic }: Props) {
           )}
         </View>
       </View>
+      {editing && (
+        <TopicEditorSheet
+          topic={editing === 'new' ? null : editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            load();
+            onChanged();
+          }}
+        />
+      )}
     </Modal>
+  );
+}
+
+/** Views, participation, votes, posts, replies, reactions and reports for a topic. */
+function StatsLine({ s }: { s?: TopicStats }) {
+  if (!s || (s.viewers === 0 && s.posts === 0 && s.pollVotes === 0)) {
+    return <Text style={styles.meta}>No activity yet</Text>;
+  }
+  const rate = participationRate(s);
+  return (
+    <Text style={styles.stats}>
+      👀 {s.viewers} viewed{rate !== null ? ` · ${rate}% took part` : ''} · 🗳 {s.pollVotes} votes · ✍️ {s.posts} posts · 💬 {s.replies} replies · 💛 {s.reactions} reactions
+      {s.reports ? ` · ⚑ ${s.reports} reports` : ''}
+    </Text>
   );
 }
 
@@ -216,6 +303,12 @@ const styles = StyleSheet.create({
   row: { backgroundColor: dash.card, borderRadius: 14, padding: 12, gap: 6, borderWidth: 1, borderColor: dash.line },
   rowPinned: { borderColor: dash.sageDeep },
   rowWarn: { borderColor: '#D9A23B' },
+  stats: { fontSize: 12, color: dash.ink, lineHeight: 17 },
+  settingsCard: { backgroundColor: dash.card, borderRadius: 14, padding: 12, gap: 8, borderWidth: 1, borderColor: dash.line },
+  settingRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  settingTitle: { fontSize: 13.5, fontWeight: '700', color: dash.ink },
+  actionOn: { backgroundColor: dash.sageDeep, borderColor: dash.sageDeep },
+  actionTextOn: { color: '#FFFFFF' },
   warn: { fontSize: 12, fontWeight: '700', color: '#8A5A12' },
   tabs: { flexDirection: 'row', gap: 8 },
   tab: { flex: 1, borderRadius: 999, borderWidth: 1, borderColor: dash.line, paddingVertical: 8, alignItems: 'center' },

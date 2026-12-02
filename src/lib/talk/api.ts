@@ -315,3 +315,170 @@ export async function fetchModerationQueue(): Promise<QueueItem[]> {
   ];
   return openQueueItems(base, statusById, reports, lastActionAt, priorByAuthor);
 }
+
+// ── Talk settings (editorial controls, changeable in the app) ────────────────
+
+export interface TalkSettings {
+  /** false = everyone gets all-phases topics (editorial pause of personalisation). */
+  phasePersonalization: boolean;
+  /** Days before the same question can be featured to someone again (60–90). */
+  rotationDays: number;
+}
+
+export const DEFAULT_TALK_SETTINGS: TalkSettings = { phasePersonalization: true, rotationDays: 75 };
+
+export function parseTalkSettings(raw: unknown): TalkSettings {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const days = typeof r.rotationDays === 'number' ? Math.round(r.rotationDays) : DEFAULT_TALK_SETTINGS.rotationDays;
+  return {
+    phasePersonalization: typeof r.phasePersonalization === 'boolean' ? r.phasePersonalization : true,
+    rotationDays: Math.min(90, Math.max(60, days)),
+  };
+}
+
+export async function fetchTalkSettings(): Promise<TalkSettings> {
+  if (!isSupabaseConfigured) return DEFAULT_TALK_SETTINGS;
+  try {
+    const { data } = await supabase.from('app_content').select('data').eq('key', 'talk_settings').maybeSingle();
+    return parseTalkSettings((data as { data?: unknown } | null)?.data);
+  } catch {
+    return DEFAULT_TALK_SETTINGS;
+  }
+}
+
+export async function saveTalkSettings(settings: TalkSettings): Promise<boolean> {
+  if (!isSupabaseConfigured) return false;
+  const { error } = await supabase
+    .from('app_content')
+    .update({ data: parseTalkSettings(settings) })
+    .eq('key', 'talk_settings');
+  return !error;
+}
+
+// ── Topic performance (admins) ───────────────────────────────────────────────
+
+export interface TopicStats {
+  viewers: number;
+  participants: number;
+  pollVotes: number;
+  posts: number;
+  replies: number;
+  reactions: number;
+  reports: number;
+}
+
+export async function fetchTopicStats(): Promise<Record<string, TopicStats>> {
+  if (!isSupabaseConfigured) return {};
+  const { data } = await supabase.from('talk_topic_stats').select('*');
+  const out: Record<string, TopicStats> = {};
+  (data ?? []).forEach((r: any) => {
+    if (!r.topic_id) return;
+    out[r.topic_id] = {
+      viewers: Number(r.viewers) || 0,
+      participants: Number(r.participants) || 0,
+      pollVotes: Number(r.poll_votes) || 0,
+      posts: Number(r.posts) || 0,
+      replies: Number(r.replies) || 0,
+      reactions: Number(r.reactions) || 0,
+      reports: Number(r.reports) || 0,
+    };
+  });
+  return out;
+}
+
+/** Participation rate = people who voted, posted or replied ÷ people who saw it. */
+export function participationRate(s: TopicStats | undefined): number | null {
+  if (!s || s.viewers === 0) return null;
+  return Math.round((Math.min(s.participants, s.viewers) / s.viewers) * 100);
+}
+
+// ── Topic editor (admins): create and edit without an app release ────────────
+
+export interface TopicDraft {
+  id?: string;
+  title: string;
+  body: string;
+  category: string;
+  phaseTags: TopicPhaseTag[];
+  format: TopicFormat;
+  pollOptions: string[];
+  status: TopicStatus;
+  startsAt: string | null;
+  endsAt: string | null;
+  commentsEnabled: boolean;
+  allowAnonymous: boolean;
+  pinned: boolean;
+}
+
+/** Problems that stop a topic from being saved (empty = fine). */
+export function validateTopicDraft(d: TopicDraft): string[] {
+  const errors: string[] = [];
+  if (!d.title.trim()) errors.push('Write the question.');
+  if (d.title.trim().length > 160) errors.push('Keep the question under 160 characters.');
+  if (d.phaseTags.length === 0) errors.push('Choose at least one phase tag (or All phases).');
+  if (d.format !== 'text') {
+    const opts = d.pollOptions.map((o) => o.trim()).filter(Boolean);
+    if (opts.length < 2 || opts.length > 5) errors.push('Polls need 2 to 5 options.');
+    if (opts.some((o) => o.length > 40)) errors.push('Keep each poll option short (under 40 characters).');
+  }
+  if (d.status === 'scheduled' && !d.startsAt) errors.push('Scheduled topics need a start date.');
+  if (d.startsAt && d.endsAt && d.endsAt <= d.startsAt) errors.push('The end date must be after the start date.');
+  return errors;
+}
+
+/** Saves a topic; status changes and pins go through moderate_content so they are logged. */
+export async function saveTopic(d: TopicDraft): Promise<{ ok: boolean; error?: string }> {
+  if (!isSupabaseConfigured) return { ok: false, error: 'Not available in demo mode.' };
+  const errors = validateTopicDraft(d);
+  if (errors.length) return { ok: false, error: errors[0] };
+  const tags = d.phaseTags.includes('all') ? ['all'] : d.phaseTags;
+  const row = {
+    title: d.title.trim(),
+    body: d.body.trim() || null,
+    category: d.category.trim() || null,
+    phase_tags: tags,
+    format: d.format,
+    poll_options: d.format === 'text' ? null : d.pollOptions.map((o) => o.trim()).filter(Boolean),
+    starts_at: d.startsAt,
+    ends_at: d.endsAt,
+    comments_enabled: d.commentsEnabled,
+    allow_anonymous: d.allowAnonymous,
+  };
+  let id = d.id;
+  if (id) {
+    const { error } = await supabase.from('community_topics').update(row).eq('id', id);
+    if (error) return { ok: false, error: error.message };
+  } else {
+    const { data, error } = await supabase
+      .from('community_topics')
+      .insert({ ...row, status: 'draft', is_active: false, week_start: new Date().toISOString().slice(0, 10) })
+      .select('id')
+      .single();
+    if (error || !data) return { ok: false, error: error?.message ?? 'Could not save.' };
+    id = data.id as string;
+  }
+  await moderate('topic', id!, d.status, d.id ? 'edited in app' : 'created in app');
+  await moderate('topic', id!, d.pinned ? 'pin' : 'unpin');
+  return { ok: true };
+}
+
+// ── New replies to her own posts (in-app "reply notifications") ─────────────
+
+export async function fetchNewRepliesToMine(sinceISO: string | null): Promise<{ postId: string; count: number }[]> {
+  if (!isSupabaseConfigured) return [];
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return [];
+  const { data: mine } = await supabase.from('community_posts').select('id').eq('user_id', user.id).limit(200);
+  const ids = (mine ?? []).map((p) => p.id);
+  if (!ids.length) return [];
+  let q = supabase.from('post_replies').select('post_id, created_at, user_id').in('post_id', ids).neq('user_id', user.id);
+  if (sinceISO) q = q.gt('created_at', sinceISO);
+  const { data } = await q.limit(200);
+  const counts: Record<string, number> = {};
+  (data ?? []).forEach((r) => {
+    counts[r.post_id] = (counts[r.post_id] ?? 0) + 1;
+  });
+  return Object.entries(counts)
+    .map(([postId, count]) => ({ postId, count }))
+    .sort((a, b) => b.count - a.count);
+}

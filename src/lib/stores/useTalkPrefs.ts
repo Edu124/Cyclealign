@@ -16,6 +16,9 @@ interface TalkPrefsState {
   /** Last day a topic view was logged, to count each view once a day. */
   viewedOn: Record<string, string>;
   recordView: (topicId: string, dateISO: string) => void;
+  /** When she last looked at replies to her own posts (for the "new replies" alert). */
+  repliesSeenAt: string | null;
+  markRepliesSeen: (iso: string) => void;
   reset: () => void;
 }
 
@@ -35,7 +38,9 @@ export const useTalkPrefs = create<TalkPrefsState>()(
       recordVote: (topicId, option) => set((s) => ({ votes: { ...s.votes, [topicId]: option } })),
       viewedOn: {},
       recordView: (topicId, dateISO) => set((s) => ({ viewedOn: { ...s.viewedOn, [topicId]: dateISO } })),
-      reset: () => set({ history: [], anonExplained: false, votes: {}, viewedOn: {} }),
+      repliesSeenAt: null,
+      markRepliesSeen: (iso) => set({ repliesSeenAt: iso }),
+      reset: () => set({ history: [], anonExplained: false, votes: {}, viewedOn: {}, repliesSeenAt: null }),
     }),
     { name: 'cyclealign-talk', storage: createJSONStorage(() => AsyncStorage) },
   ),
