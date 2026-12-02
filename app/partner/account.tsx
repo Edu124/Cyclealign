@@ -14,11 +14,11 @@ import { usePartnerJoin } from '@/lib/partner/partnerShared';
 import { useAppStore } from '@/lib/stores/useAppStore';
 import { useDailyLog } from '@/lib/stores/useDailyLog';
 import { useSettings } from '@/lib/stores/useSettings';
-import { resetNotificationsForSignOut } from '@/lib/notify/service';
 import type { Profile } from '@/types/models';
 import { palette, spacing } from '@/theme';
 import { fonts } from '@/theme/fonts';
 import { logMetaEvent } from '@/lib/ads/meta';
+import { resetAccountScopedData } from '@/lib/accountReset';
 
 function notify(msg: string) {
   if (Platform.OS === 'web') window.alert(msg);
@@ -74,7 +74,7 @@ export default function PartnerAccount() {
     useAppStore.getState().reset();
     useDailyLog.getState().reset();
     useSettings.getState().reset();
-    await resetNotificationsForSignOut();
+    await resetAccountScopedData();
 
     const profile: Profile = {
       id: data.session?.user.id ?? `local-${Date.now()}`,

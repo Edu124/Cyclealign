@@ -11,8 +11,14 @@ import {
   View,
 } from 'react-native';
 import { useState } from 'react';
+import { router } from 'expo-router';
 import { dash, phaseColors, spacing } from '@/theme';
 import type { PhaseKey, WeeklyTopic } from '@/types/models';
+import { useTalkPrefs } from '@/lib/stores/useTalkPrefs';
+
+/** What "Anonymous" does and doesn't mean — shown the first time she turns it on. */
+export const ANONYMOUS_EXPLAINER =
+  'Other members will see "Anonymous" instead of your name. CycleAlign still links the post to your account so we can keep the community safe — for example to act on reports — so it is not completely anonymous to us.';
 
 interface Props {
   visible: boolean;
@@ -40,6 +46,22 @@ export function PostComposer({
   // Off by default and reset after every post: she chooses each time.
   const [sharePhase, setSharePhase] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const anonExplained = useTalkPrefs((st) => st.anonExplained);
+  const setAnonExplained = useTalkPrefs((st) => st.setAnonExplained);
+  const [showAnonInfo, setShowAnonInfo] = useState(false);
+
+  // The topic can switch off written answers or anonymous answers.
+  const canAnswerTopic = !!activeTopic && activeTopic.format !== 'poll' && activeTopic.commentsEnabled !== false;
+  const answeringTopic = replyToTopic && canAnswerTopic;
+  const anonAllowed = !(answeringTopic && activeTopic?.allowAnonymous === false);
+
+  function toggleAnonymous(v: boolean) {
+    setAnonymous(v);
+    if (v && !anonExplained) {
+      setShowAnonInfo(true);
+      setAnonExplained();
+    }
+  }
 
   const phaseColor = sharablePhase ? phaseColors[sharablePhase].base : dash.muted;
   const remaining = MAX - text.length;
@@ -49,7 +71,7 @@ export function PostComposer({
     if (!canPost) return;
     setSubmitting(true);
     try {
-      await onSubmit(text.trim(), anonymous, replyToTopic, sharablePhase !== null && sharePhase);
+      await onSubmit(text.trim(), anonAllowed && anonymous, answeringTopic, sharablePhase !== null && sharePhase);
       setText('');
       setAnonymous(false);
       setSharePhase(false);
@@ -105,17 +127,23 @@ export function PostComposer({
             </View>
           )}
 
-          {/* Reply to topic toggle */}
-          {activeTopic && (
+          {/* Reply to topic toggle — keeps the exact question in view while she writes. */}
+          {canAnswerTopic && (
             <TouchableOpacity
               style={[styles.topicToggle, replyToTopic && styles.topicToggleActive]}
               onPress={() => setReplyToTopic((v) => !v)}
               activeOpacity={0.8}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: replyToTopic }}
+              accessibilityLabel={`Answer this week's topic: ${activeTopic!.title}`}
             >
               <Text style={styles.topicToggleEmoji}>✦</Text>
-              <Text style={[styles.topicToggleText, replyToTopic && styles.topicToggleTextActive]}>
-                Replying to this week's topic
-              </Text>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.topicToggleText, replyToTopic && styles.topicToggleTextActive]}>
+                  Answering this week's topic
+                </Text>
+                {replyToTopic && <Text style={styles.topicQuestion}>{activeTopic!.title}</Text>}
+              </View>
               {replyToTopic && <Text style={styles.topicCheck}>✓</Text>}
             </TouchableOpacity>
           )}
@@ -133,21 +161,50 @@ export function PostComposer({
             textAlignVertical="top"
           />
 
+          {showAnonInfo && (
+            <View style={styles.anonExplainer} accessibilityLiveRegion="polite">
+              <Text style={styles.anonExplainerText}>{ANONYMOUS_EXPLAINER}</Text>
+            </View>
+          )}
+
+          <Text style={styles.guidelines}>
+            Be kind — no shaming, diagnosing or medical advice. For health worries, speak to a doctor or{' '}
+            <Text
+              style={styles.expertLink}
+              accessibilityRole="link"
+              onPress={() => {
+                onClose();
+                router.push('/talk-to-expert');
+              }}
+            >
+              talk to an expert
+            </Text>
+            .
+          </Text>
+
           {/* Footer: char count + anonymous + post */}
           <View style={styles.footer}>
             <View style={styles.footerLeft}>
               <Text style={[styles.charCount, remaining < 50 && styles.charCountWarn]}>
                 {remaining}
               </Text>
-              <View style={styles.anonRow}>
-                <Text style={styles.anonLabel}>Anonymous</Text>
-                <Switch
-                  value={anonymous}
-                  onValueChange={setAnonymous}
-                  trackColor={{ false: dash.line, true: dash.sage + '88' }}
-                  thumbColor={anonymous ? dash.sage : '#ccc'}
-                />
-              </View>
+              {anonAllowed ? (
+                <View style={styles.anonRow}>
+                  <Text style={styles.anonLabel}>Anonymous</Text>
+                  <Switch
+                    value={anonymous}
+                    onValueChange={toggleAnonymous}
+                    accessibilityLabel="Post anonymously"
+                    trackColor={{ false: dash.line, true: dash.sage + '88' }}
+                    thumbColor={anonymous ? dash.sage : '#ccc'}
+                  />
+                  <TouchableOpacity onPress={() => setShowAnonInfo((v) => !v)} hitSlop={10} accessibilityLabel="What does anonymous mean?">
+                    <Text style={styles.anonInfo}>ⓘ</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : (
+                <Text style={styles.anonLabel}>This topic asks for named answers</Text>
+              )}
             </View>
 
             <TouchableOpacity
@@ -169,6 +226,8 @@ export function PostComposer({
 }
 
 const styles = StyleSheet.create({
+  guidelines: { fontSize: 12, color: dash.inkSoft, lineHeight: 17 },
+  expertLink: { color: dash.sageDeep, fontWeight: '700', textDecorationLine: 'underline' },
   overlay: {
     flex: 1,
     justifyContent: 'flex-end',
@@ -228,7 +287,11 @@ const styles = StyleSheet.create({
   },
   topicToggleEmoji: { fontSize: 12, color: dash.sage },
   topicToggleText: { flex: 1, fontSize: 13, color: dash.inkSoft },
-  topicToggleTextActive: { color: dash.sage, fontWeight: '600' },
+  topicToggleTextActive: { color: dash.sageDeep, fontWeight: '700' },
+  topicQuestion: { fontSize: 13, color: dash.ink, lineHeight: 19, marginTop: 2 },
+  anonInfo: { fontSize: 16, color: dash.inkSoft },
+  anonExplainer: { backgroundColor: '#F4F0EA', borderRadius: 12, padding: 12 },
+  anonExplainerText: { fontSize: 12.5, color: dash.ink, lineHeight: 18 },
   topicCheck: { color: dash.sage, fontWeight: '700', fontSize: 13 },
   input: {
     fontSize: 15,

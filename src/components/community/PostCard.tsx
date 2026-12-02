@@ -4,12 +4,20 @@ import { formatDistanceToNow } from 'date-fns';
 import { dash, phaseColors, spacing } from '@/theme';
 import { useModeration } from '@/lib/stores/useModeration';
 import { reportPost } from '@/lib/moderation';
+import { moderate, trackTalkEvent } from '@/lib/talk/api';
 import type { CommunityPost, PhaseKey, ReactionType } from '@/types/models';
 
 interface Props {
   post: CommunityPost;
   index: number;
   onReact: (postId: string, reaction: ReactionType) => void;
+  /** Open the replies sheet; omitted where replies aren't available. */
+  onOpenReplies?: (post: CommunityPost) => void;
+  /** Show which topic this post answered (for answers to past topics). */
+  showTopic?: boolean;
+  isAdmin?: boolean;
+  /** Called after an admin hid or removed the post. */
+  onModerated?: (postId: string) => void;
 }
 
 const PHASE_LABELS: Record<PhaseKey, string> = {
@@ -33,7 +41,7 @@ function timeAgo(iso: string): string {
   }
 }
 
-export function PostCard({ post, index, onReact }: Props) {
+export function PostCard({ post, index, onReact, onOpenReplies, showTopic = false, isAdmin = false, onModerated }: Props) {
   // A phase colour or label appears only on posts whose author chose to share it.
   const phaseColor = post.phaseKey ? phaseColors[post.phaseKey].base : dash.muted;
   const { blockUser, markReported, reportedPostIds } = useModeration();
@@ -42,6 +50,7 @@ export function PostCard({ post, index, onReact }: Props) {
   function handleReport() {
     markReported(post.id);
     reportPost(post.id).catch(() => {});
+    trackTalkEvent('report', post.topicId);
     if (Platform.OS === 'web') {
       window.alert("Thanks — we'll review this post.");
     } else {
@@ -53,13 +62,24 @@ export function PostCard({ post, index, onReact }: Props) {
     blockUser(post.userId);
   }
 
+  async function handleModerate(status: 'hidden' | 'removed') {
+    if (await moderate('post', post.id, status)) onModerated?.(post.id);
+  }
+
   function openMenu() {
     if (Platform.OS === 'web') {
+      if (isAdmin && window.confirm('Admin: hide this post from the community? (logged)')) return void handleModerate('hidden');
       if (window.confirm('Report this post as inappropriate?')) handleReport();
       else if (window.confirm(`Hide all posts from ${post.displayName}?`)) handleHideUser();
       return;
     }
     Alert.alert('Post options', undefined, [
+      ...(isAdmin
+        ? [
+            { text: 'Admin: hide post', onPress: () => handleModerate('hidden') },
+            { text: 'Admin: remove post', onPress: () => handleModerate('removed'), style: 'destructive' as const },
+          ]
+        : []),
       { text: 'Report post', onPress: handleReport, style: 'destructive' },
       { text: `Hide posts from ${post.displayName}`, onPress: handleHideUser },
       { text: 'Cancel', style: 'cancel' },
@@ -87,10 +107,15 @@ export function PostCard({ post, index, onReact }: Props) {
             <Text style={styles.reportedText}>Reported</Text>
           </View>
         )}
-        <TouchableOpacity onPress={openMenu} hitSlop={10} style={styles.menuBtn}>
+        <TouchableOpacity onPress={openMenu} hitSlop={10} style={styles.menuBtn} accessibilityLabel="Post options: report or hide">
           <Text style={styles.menuDots}>⋯</Text>
         </TouchableOpacity>
       </View>
+
+      {/* Which question this answered, for answers to an earlier topic */}
+      {showTopic && post.topicTitle ? (
+        <Text style={styles.topicLine} numberOfLines={2}>Answering: {post.topicTitle}</Text>
+      ) : null}
 
       {/* Content */}
       <Text style={styles.content}>{post.content}</Text>
@@ -104,8 +129,14 @@ export function PostCard({ post, index, onReact }: Props) {
             <TouchableOpacity
               key={r.type}
               style={[styles.reactionBtn, active && styles.reactionBtnActive]}
-              onPress={() => onReact(post.id, r.type)}
+              onPress={() => {
+                if (!active) trackTalkEvent('reaction', post.topicId);
+                onReact(post.id, r.type);
+              }}
               activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+              accessibilityLabel={`${r.label}, ${count}`}
             >
               <Text style={styles.reactionEmoji}>{r.emoji}</Text>
               {count > 0 && (
@@ -116,6 +147,18 @@ export function PostCard({ post, index, onReact }: Props) {
             </TouchableOpacity>
           );
         })}
+        {onOpenReplies && (
+          <TouchableOpacity
+            style={[styles.reactionBtn, styles.replyBtn]}
+            onPress={() => onOpenReplies(post)}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel={`Replies, ${post.replyCount ?? 0}`}
+          >
+            <Text style={styles.reactionEmoji}>💬</Text>
+            <Text style={styles.reactionCount}>{post.replyCount ? post.replyCount : 'Reply'}</Text>
+          </TouchableOpacity>
+        )}
       </View>
     </Animated.View>
   );
@@ -170,7 +213,7 @@ const styles = StyleSheet.create({
   },
   timeAgo: {
     fontSize: 11,
-    color: dash.muted,
+    color: dash.inkSoft,
     marginTop: 1,
   },
   phasePill: {
@@ -179,6 +222,8 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   phaseText: { fontSize: 10, fontWeight: '600' },
+  topicLine: { fontSize: 12, fontWeight: '600', color: dash.inkSoft, fontStyle: 'italic' },
+  replyBtn: { marginLeft: 'auto' },
   content: {
     fontSize: 14,
     color: dash.ink,
@@ -197,6 +242,7 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingHorizontal: 10,
     paddingVertical: 5,
+    minHeight: 32,
     borderRadius: 20,
     backgroundColor: '#F4F0EA',
   },

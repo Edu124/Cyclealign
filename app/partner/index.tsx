@@ -41,7 +41,7 @@ import { useAppStore } from '@/lib/stores/useAppStore';
 import { useDailyLog } from '@/lib/stores/useDailyLog';
 import { useNotificationPrefs } from '@/lib/stores/useNotificationPrefs';
 import { useSession } from '@/lib/stores/useSession';
-import { requestPushPermission, resetNotificationsForSignOut } from '@/lib/notify/service';
+import { requestPushPermission } from '@/lib/notify/service';
 import { signOut } from '@/lib/auth';
 import { askTrackingOnce } from '@/lib/ads/meta';
 import { deleteAccountData } from '@/lib/sync';
@@ -49,6 +49,7 @@ import { fromISODate } from '@/lib/dates';
 import { dash, phaseBanner } from '@/theme';
 import { fonts } from '@/theme/fonts';
 import type { PhaseKey } from '@/types/models';
+import { resetAccountScopedData } from '@/lib/accountReset';
 
 const SAMPLE_LINK: PartnerLink = {
   id: 'preview',
@@ -201,7 +202,7 @@ export default function PartnerHome() {
   }
 
   async function doSignOut() {
-    await resetNotificationsForSignOut();
+    await resetAccountScopedData();
     await signOut();
     useAppStore.getState().reset();
     useDailyLog.getState().reset();

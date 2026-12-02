@@ -43,6 +43,19 @@ export async function fetchPosts(topicId?: string): Promise<CommunityPost[]> {
   const { data: { user } } = await supabase.auth.getUser();
   const currentUserId = user?.id;
 
+  // Reply counts (Talk v2 — empty on a database without the replies table).
+  const replyCounts: Record<string, number> = {};
+  const { data: replies } = await supabase.from('post_replies').select('post_id').in('post_id', postIds);
+  (replies ?? []).forEach((r) => { replyCounts[r.post_id] = (replyCounts[r.post_id] ?? 0) + 1; });
+
+  // The question each topic reply answered, so older answers stay readable in the feed.
+  const topicIds = [...new Set(posts.map((p) => p.topic_id).filter(Boolean))] as string[];
+  const topicTitles: Record<string, string> = {};
+  if (topicIds.length > 0) {
+    const { data: topics } = await supabase.from('community_topics').select('id, title').in('id', topicIds);
+    (topics ?? []).forEach((t) => { topicTitles[t.id] = t.title; });
+  }
+
   // Fetch display names only for non-anonymous posts
   const namedUserIds = [...new Set(
     posts.filter((p) => !p.is_anonymous).map((p) => p.user_id)
@@ -75,6 +88,8 @@ export async function fetchPosts(topicId?: string): Promise<CommunityPost[]> {
         inspiring:      pr.filter((r) => r.reaction_type === 'inspiring').length,
       },
       myReaction,
+      replyCount: replyCounts[p.id] ?? 0,
+      topicTitle: p.topic_id ? topicTitles[p.topic_id] ?? null : null,
     };
   });
 }
@@ -123,6 +138,7 @@ export async function createPost(params: {
     createdAt: data.created_at,
     reactions: { felt_this: 0, sending_energy: 0, inspiring: 0 },
     myReaction: null,
+    replyCount: 0,
   };
 }
 
@@ -192,13 +208,26 @@ export async function fetchTodayCompletions(date: string): Promise<string[]> {
   return (data ?? []).map((d) => d.item_id);
 }
 
+/**
+ * An admin's own topic: shown to everyone as the pinned, all-phases discussion
+ * (editorial override) until unpinned. Falls back to the pre-v2 single active
+ * topic on an older database.
+ */
 export async function createTopic(title: string, body: string): Promise<void> {
   if (!isSupabaseConfigured) return;
+  const weekStart = new Date().toISOString().split('T')[0];
+  const { data, error } = await supabase
+    .from('community_topics')
+    .insert({
+      title, body, week_start: weekStart, is_active: false,
+      status: 'live', phase_tags: ['all'], format: 'text', category: 'Community',
+    })
+    .select('id')
+    .single();
+  if (!error && data) {
+    await supabase.rpc('moderate_content', { p_type: 'topic', p_id: data.id, p_status: 'pin', p_note: 'created in app' });
+    return;
+  }
   await supabase.from('community_topics').update({ is_active: false }).eq('is_active', true);
-  await supabase.from('community_topics').insert({
-    title,
-    body,
-    is_active: true,
-    week_start: new Date().toISOString().split('T')[0],
-  });
+  await supabase.from('community_topics').insert({ title, body, is_active: true, week_start: weekStart });
 }

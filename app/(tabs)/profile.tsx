@@ -15,8 +15,9 @@ import { useLifeStage } from '@/lib/hooks/useLifeStage';
 import { deleteAccountData, pushProfile } from '@/lib/sync';
 import { signOut } from '@/lib/auth';
 import { useNotificationPrefs } from '@/lib/stores/useNotificationPrefs';
-import { cancelAllNotifications, recordEvents, requestPushPermission, resetNotificationsForSignOut } from '@/lib/notify/service';
+import { cancelAllNotifications, recordEvents, requestPushPermission } from '@/lib/notify/service';
 import { isCurrentUserAdmin } from '@/lib/expertRequests';
+import { resetAccountScopedData } from '@/lib/accountReset';
 
 const PHASE_LABELS: Record<string, string> = {
   menstrual: 'Menstrual',
@@ -100,7 +101,7 @@ export default function Profile() {
   async function handleSignOut() {
     await signOut();
     useAppStore.getState().reset();
-    await resetNotificationsForSignOut();
+    await resetAccountScopedData();
     router.replace('/onboarding/welcome');
   }
 
@@ -117,7 +118,7 @@ export default function Profile() {
             await deleteAccountData().catch(() => {});
             await signOut();
             useAppStore.getState().reset();
-            await resetNotificationsForSignOut();
+            await resetAccountScopedData();
             router.replace('/onboarding/welcome');
           },
         },

@@ -24,8 +24,8 @@ import { useDailyLog } from '@/lib/stores/useDailyLog';
 import { useSubscription } from '@/lib/stores/useSubscription';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import type { Profile } from '@/types/models';
-import { resetNotificationsForSignOut } from '@/lib/notify/service';
 import { cycleLengthLabel, periodLengthLabel } from '@/lib/rhythm';
+import { resetAccountScopedData } from '@/lib/accountReset';
 
 interface Props {
   visible: boolean;
@@ -69,7 +69,7 @@ export function UserProfileModal({ visible, profile, onClose }: Props) {
     useAdaptivePrefs.getState().reset();
     useNutritionPrefs.getState().reset();
     useSubscription.getState().downgrade();
-    await resetNotificationsForSignOut();
+    await resetAccountScopedData();
     await signOut();
     router.replace('/');
   }

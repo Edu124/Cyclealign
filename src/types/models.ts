@@ -83,12 +83,36 @@ export interface PhaseInfo {
 
 // ── Community ──────────────────────────────────────────────────────────────
 
+export type TopicPhaseTag = PhaseKey | 'all';
+export type TopicFormat = 'text' | 'poll' | 'poll_text' | 'text_poll';
+
 export interface WeeklyTopic {
   id: string;
+  /** The featured question. */
   title: string;
+  /** Short supporting line. */
   body: string | null;
   isActive: boolean;
   weekStart: string | null;
+  createdAt: string;
+  /** Talk v2 fields — absent on topics loaded from an older database. */
+  code?: string | null;
+  category?: string | null;
+  phaseTags?: TopicPhaseTag[];
+  format?: TopicFormat;
+  pollOptions?: string[] | null;
+  isPinned?: boolean;
+  commentsEnabled?: boolean;
+  allowAnonymous?: boolean;
+}
+
+export interface PostReply {
+  id: string;
+  postId: string;
+  userId: string;
+  content: string;
+  isAnonymous: boolean;
+  displayName: string;
   createdAt: string;
 }
 
@@ -112,6 +136,10 @@ export interface CommunityPost {
   createdAt: string;
   reactions: ReactionCounts;
   myReaction: ReactionType | null;
+  /** Number of visible replies. */
+  replyCount?: number;
+  /** The topic this post answers, when it isn't the one featured right now. */
+  topicTitle?: string | null;
 }
 
 export interface DopamineItem {

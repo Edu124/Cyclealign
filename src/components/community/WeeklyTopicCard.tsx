@@ -2,6 +2,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { dash, spacing } from '@/theme';
 import type { WeeklyTopic } from '@/types/models';
+import { TopicPoll } from './TopicPoll';
 
 interface Props {
   topic: WeeklyTopic;
@@ -10,26 +11,40 @@ interface Props {
 }
 
 export function WeeklyTopicCard({ topic, replyCount, onReply }: Props) {
+  const format = topic.format ?? 'text';
+  const hasPoll = format !== 'text' && !!topic.pollOptions && topic.pollOptions.length >= 2;
+  // A poll-only topic, or one with responses switched off, has no written answers.
+  const takesText = format !== 'poll' && topic.commentsEnabled !== false;
+  const label = topic.isPinned ? 'Community pick' : 'This week';
+
   return (
     <Animated.View entering={FadeInDown.duration(400)} style={styles.card}>
       <View style={styles.topRow}>
         <View style={styles.pill}>
-          <Text style={styles.pillText}>✦ This Week</Text>
+          <Text style={styles.pillText}>✦ {label}{topic.category ? ` · ${topic.category}` : ''}</Text>
         </View>
         {replyCount > 0 && (
           <Text style={styles.replyCount}>{replyCount} {replyCount === 1 ? 'voice' : 'voices'}</Text>
         )}
       </View>
 
-      <Text style={styles.title}>{topic.title}</Text>
+      <Text style={styles.title} accessibilityRole="header">{topic.title}</Text>
 
-      {topic.body ? (
-        <Text style={styles.body}>{topic.body}</Text>
-      ) : null}
+      {topic.body ? <Text style={styles.body}>{topic.body}</Text> : null}
 
-      <TouchableOpacity style={styles.cta} onPress={onReply} activeOpacity={0.8}>
-        <Text style={styles.ctaText}>Share your thoughts →</Text>
-      </TouchableOpacity>
+      {hasPoll && <TopicPoll topicId={topic.id} options={topic.pollOptions!} onTellMore={takesText ? onReply : undefined} />}
+
+      {takesText && (
+        <TouchableOpacity
+          style={styles.cta}
+          onPress={onReply}
+          activeOpacity={0.8}
+          accessibilityRole="button"
+          accessibilityLabel={`Share your thoughts on: ${topic.title}`}
+        >
+          <Text style={styles.ctaText}>Share your thoughts →</Text>
+        </TouchableOpacity>
+      )}
     </Animated.View>
   );
 }
@@ -47,8 +62,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
   },
   pill: {
+    flexShrink: 1,
     backgroundColor: dash.sage + '22',
     paddingHorizontal: 10,
     paddingVertical: 4,
@@ -56,8 +73,8 @@ const styles = StyleSheet.create({
   },
   pillText: {
     fontSize: 11,
-    fontWeight: '700',
-    color: dash.sage,
+    fontWeight: '800',
+    color: dash.sageDeep,
     letterSpacing: 0.5,
     textTransform: 'uppercase',
   },
@@ -79,11 +96,12 @@ const styles = StyleSheet.create({
   },
   cta: {
     alignSelf: 'flex-start',
-    marginTop: 2,
+    minHeight: 44,
+    justifyContent: 'center',
   },
   ctaText: {
     fontSize: 14,
-    fontWeight: '600',
-    color: dash.sage,
+    fontWeight: '700',
+    color: dash.sageDeep,
   },
 });

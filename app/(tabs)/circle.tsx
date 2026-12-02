@@ -8,7 +8,12 @@ import {
   View,
 } from 'react-native';
 import { phaseToShare } from '@/lib/communityPrivacy';
-import { resolveMode } from '@/lib/adaptive/mode';
+import { phaseReliability, resolveMode } from '@/lib/adaptive/mode';
+import { selectFeaturedTopic, weekKey } from '@/lib/talk/selectTopic';
+import { fetchIsCommunityAdmin, trackTalkEvent } from '@/lib/talk/api';
+import { useTalkPrefs } from '@/lib/stores/useTalkPrefs';
+import { RepliesSheet } from '@/components/community/RepliesSheet';
+import { TopicsAdminSheet } from '@/components/community/TopicsAdminSheet';
 import { useEffect, useState } from 'react';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { TabScreen } from '@/components/ui';
@@ -33,10 +38,18 @@ type Tab = 'community' | 'blog' | 'shop' | 'partner';
 export default function Circle() {
   const profile = useAppStore((s) => s.profile);
   const prediction = usePrediction();
+  const cycleLogs = useAppStore((s) => s.cycleLogs);
   const {
-    posts, topic, completedIds, loading,
-    loadAll, addPost, optimisticToggleReaction, toggleDopamineItem, setTopic,
+    posts, topics, topic, completedIds, loading,
+    loadAll, addPost, optimisticToggleReaction, toggleDopamineItem, setTopic, bumpReplyCount,
   } = useCommunity();
+  const talkHistory = useTalkPrefs((s) => s.history);
+  const recordFeatured = useTalkPrefs((s) => s.recordFeatured);
+  const viewedOn = useTalkPrefs((s) => s.viewedOn);
+  const recordView = useTalkPrefs((s) => s.recordView);
+  const [repliesFor, setRepliesFor] = useState<CommunityPost | null>(null);
+  const [topicsAdminOpen, setTopicsAdminOpen] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
 
   const [activeTab, setActiveTab] = useState<Tab>('community');
   const [composerOpen, setComposerOpen] = useState(false);
@@ -54,19 +67,46 @@ export default function Circle() {
   // Reading content (the shop, the dopamine menu) still needs *a* key; irregular
   // users get the neutral picks instead of a made-up phase.
   const phaseKey = ownPhase ?? 'follicular';
-  // @ts-ignore — is_admin added via migration; may not be in generated types yet
-  const isAdmin = (profile as any)?.is_admin === true;
+  // Talk only personalises on a phase it can trust: regular logs, not overdue.
+  // Otherwise (no data, irregular, changing, overdue) it uses all-phases topics.
+  const talkPhase =
+    ownPhase && prediction && !prediction.isOverdue && phaseReliability(profile, cycleLogs) === 'reliable'
+      ? ownPhase
+      : null;
 
   useEffect(() => {
     loadAll(phaseKey, today);
   }, [phaseKey, today]);
 
+  useEffect(() => {
+    fetchIsCommunityAdmin().then(setIsAdmin);
+  }, []);
+
+  // This week's featured discussion for her (pinned > this week's pick > a new pick).
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    const featured = selectFeaturedTopic({ topics, phase: talkPhase, history: talkHistory, todayISO: today });
+    setTopic(featured);
+    if (featured) recordFeatured({ topicId: featured.id, weekKey: weekKey(today), shownOn: today });
+  }, [topics, talkPhase, today]);
+
+  // One view per topic per day, for the team's participation numbers.
+  useEffect(() => {
+    if (activeTab !== 'community' || !topic || viewedOn[topic.id] === today) return;
+    recordView(topic.id, today);
+    trackTalkEvent('topic_view', topic.id);
+  }, [activeTab, topic?.id, today]);
+
   // Hidden users' posts never render on this device (guideline 1.2).
   const blockedUserIds = useModeration((s) => s.blockedUserIds);
   const visiblePosts = posts.filter((p) => !blockedUserIds.includes(p.userId));
 
-  const topicPosts = visiblePosts.filter((p) => p.topicId === topic?.id);
-  const feedPosts  = visiblePosts.filter((p) => !p.topicId);
+  // Answers to this week's question sit under the card; everything else,
+  // including answers to earlier topics, stays in the community feed.
+  const topicPosts = topic ? visiblePosts.filter((p) => p.topicId === topic.id) : [];
+  const feedPosts  = visiblePosts.filter((p) => !topic || p.topicId !== topic.id);
+  const openReplies = isSupabaseConfigured ? (p: CommunityPost) => setRepliesFor(p) : undefined;
+  const removePost = (id: string) => useCommunity.setState((st) => ({ posts: st.posts.filter((p) => p.id !== id) }));
 
   async function handlePost(content: string, anonymous: boolean, toTopic: boolean, sharePhase: boolean) {
     const topicId = toTopic ? (topic?.id ?? undefined) : undefined;
@@ -76,7 +116,10 @@ export default function Circle() {
       const newPost = await communityLib.createPost({
         content, isAnonymous: anonymous, topicId, phaseKey: sharedPhase ?? undefined,
       });
-      if (newPost) addPost(newPost);
+      if (newPost) {
+        addPost(newPost);
+        trackTalkEvent('post', topicId);
+      }
     } else {
       const demoPost: CommunityPost = {
         id: `local-${Date.now()}`,
@@ -100,14 +143,7 @@ export default function Circle() {
     setAdminPosting(true);
     try {
       await communityLib.createTopic(adminTitle.trim(), adminBody.trim());
-      setTopic({
-        id: `local-topic-${Date.now()}`,
-        title: adminTitle.trim(),
-        body: adminBody.trim() || null,
-        isActive: true,
-        weekStart: today,
-        createdAt: new Date().toISOString(),
-      });
+      await loadAll(phaseKey, today);
       setAdminTitle('');
       setAdminBody('');
       setAdminModalOpen(false);
@@ -131,12 +167,17 @@ export default function Circle() {
         </View>
         <View style={styles.headerActions}>
           {activeTab === 'community' && isAdmin && (
-            <TouchableOpacity style={styles.adminBtn} onPress={() => setAdminModalOpen(true)} activeOpacity={0.8}>
-              <Text style={styles.adminBtnText}>+ Topic</Text>
+            <TouchableOpacity
+              style={styles.adminBtn}
+              onPress={() => setTopicsAdminOpen(true)}
+              activeOpacity={0.8}
+              accessibilityLabel="Manage Talk topics"
+            >
+              <Text style={styles.adminBtnText}>Topics</Text>
             </TouchableOpacity>
           )}
           {activeTab === 'community' && (
-            <TouchableOpacity style={styles.composeBtn} onPress={() => openComposer(false)} activeOpacity={0.8}>
+            <TouchableOpacity style={styles.composeBtn} onPress={() => openComposer(false)} activeOpacity={0.8} accessibilityLabel="Write a post">
               <Text style={styles.composeBtnText}>✏️</Text>
             </TouchableOpacity>
           )}
@@ -207,6 +248,9 @@ export default function Circle() {
                   post={post}
                   index={i}
                   onReact={(id: string, r: ReactionType) => optimisticToggleReaction(id, r)}
+                  onOpenReplies={openReplies}
+                  isAdmin={isAdmin}
+                  onModerated={removePost}
                 />
               ))}
             </Animated.View>
@@ -225,7 +269,11 @@ export default function Circle() {
           {feedPosts.length === 0 ? (
             <Animated.View entering={FadeInDown.delay(200).duration(400)} style={styles.empty}>
               <Text style={styles.emptyEmoji}>🌿</Text>
-              <Text style={styles.emptyText}>Be the first to share something with the community.</Text>
+              <Text style={styles.emptyText}>
+                {topic
+                  ? "This is a space to be heard, not judged. Answer this week's question above, or share something on your mind."
+                  : 'Be the first to share something with the community.'}
+              </Text>
             </Animated.View>
           ) : (
             feedPosts.map((post, i) => (
@@ -234,6 +282,10 @@ export default function Circle() {
                 post={post}
                 index={i}
                 onReact={(id: string, r: ReactionType) => optimisticToggleReaction(id, r)}
+                onOpenReplies={openReplies}
+                showTopic
+                isAdmin={isAdmin}
+                onModerated={removePost}
               />
             ))
           )}
@@ -276,12 +328,33 @@ export default function Circle() {
         />
       )}
 
+      {repliesFor && (
+        <RepliesSheet
+          post={repliesFor}
+          isAdmin={isAdmin}
+          onClose={() => setRepliesFor(null)}
+          onReplied={() => bumpReplyCount(repliesFor.id)}
+        />
+      )}
+
+      {topicsAdminOpen && (
+        <TopicsAdminSheet
+          onClose={() => setTopicsAdminOpen(false)}
+          onChanged={() => loadAll(phaseKey, today)}
+          onNewTopic={() => {
+            setTopicsAdminOpen(false);
+            setAdminModalOpen(true);
+          }}
+        />
+      )}
+
       {/* Admin: New Topic Modal */}
       {adminModalOpen && (
       <Modal visible animationType="slide" transparent onRequestClose={() => setAdminModalOpen(false)}>
         <View style={styles.adminOverlay}>
           <View style={styles.adminSheet}>
-            <Text style={styles.adminTitle}>Post a New Topic</Text>
+            <Text style={styles.adminTitle}>Post a topic for everyone</Text>
+            <Text style={styles.adminHint}>It is pinned and shown to all members until you unpin it in Topics.</Text>
             <TextInput
               style={styles.adminInput}
               placeholder="Topic question or prompt…"
@@ -326,6 +399,7 @@ const styles = StyleSheet.create({
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   adminBtn: { backgroundColor: '#F0ECEA', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 20 },
   adminBtnText: { fontSize: 13, fontWeight: '600', color: dash.inkSoft },
+  adminHint: { fontSize: 12.5, color: dash.inkSoft, lineHeight: 18 },
   composeBtn: { backgroundColor: dash.sage, width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   composeBtnText: { fontSize: 16 },
 

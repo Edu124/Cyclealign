@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { CommunityPost, DopamineItem, ReactionType, WeeklyTopic } from '@/types/models';
 import * as communityLib from '@/lib/community';
+import { fetchTalkTopics } from '@/lib/talk/api';
 import { isSupabaseConfigured } from '@/lib/supabase';
 
 // ── Demo seed data (shown when Supabase is not configured) ──────────────────
@@ -91,6 +92,9 @@ const DEMO_DOPAMINE: Record<string, DopamineItem[]> = {
 
 interface CommunityState {
   posts: CommunityPost[];
+  /** Topics that may be featured right now (Talk v2 library). */
+  topics: WeeklyTopic[];
+  /** The one featured to her this week (chosen in the Circle screen). */
   topic: WeeklyTopic | null;
   dopamineItems: DopamineItem[];
   completedIds: string[];
@@ -100,12 +104,14 @@ interface CommunityState {
   addPost: (post: CommunityPost) => void;
   optimisticToggleReaction: (postId: string, reaction: ReactionType) => void;
   toggleDopamineItem: (itemId: string, todayISO: string) => void;
-  setTopic: (topic: WeeklyTopic) => void;
+  setTopic: (topic: WeeklyTopic | null) => void;
+  bumpReplyCount: (postId: string) => void;
 }
 
 export const useCommunity = create<CommunityState>()((set, get) => ({
-  posts: DEMO_POSTS,
-  topic: DEMO_TOPIC,
+  posts: isSupabaseConfigured ? [] : DEMO_POSTS,
+  topics: isSupabaseConfigured ? [] : [DEMO_TOPIC],
+  topic: isSupabaseConfigured ? null : DEMO_TOPIC,
   dopamineItems: DEMO_DOPAMINE.follicular,
   completedIds: [],
   loading: false,
@@ -114,22 +120,23 @@ export const useCommunity = create<CommunityState>()((set, get) => ({
     set({ loading: true });
     const fallbackItems = DEMO_DOPAMINE[phaseKey] ?? DEMO_DOPAMINE.follicular;
     if (isSupabaseConfigured) {
-      const [topic, posts, dopamineItems, completedIds] = await Promise.all([
-        communityLib.fetchActiveTopic(),
+      const [topics, posts, dopamineItems, completedIds] = await Promise.all([
+        fetchTalkTopics(),
         communityLib.fetchPosts(),
         communityLib.fetchDopamineItems(phaseKey),
         communityLib.fetchTodayCompletions(todayISO),
       ]);
       set({
-        topic:         topic ?? DEMO_TOPIC,
-        posts:         posts.length > 0 ? posts : DEMO_POSTS,
+        topics,
+        // Real members only — an empty feed shows an invitation, never sample posts.
+        posts,
         dopamineItems: dopamineItems.length > 0 ? dopamineItems : fallbackItems,
         completedIds,
         loading: false,
       });
     } else {
       set({
-        topic:         DEMO_TOPIC,
+        topics:        [DEMO_TOPIC],
         posts:         DEMO_POSTS,
         dopamineItems: fallbackItems,
         loading: false,
@@ -164,4 +171,7 @@ export const useCommunity = create<CommunityState>()((set, get) => ({
   },
 
   setTopic: (topic) => set({ topic }),
+
+  bumpReplyCount: (postId) =>
+    set((s) => ({ posts: s.posts.map((p) => (p.id === postId ? { ...p, replyCount: (p.replyCount ?? 0) + 1 } : p)) })),
 }));
