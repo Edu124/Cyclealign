@@ -21,6 +21,7 @@ import {
 import { useTalkPrefs } from '@/lib/stores/useTalkPrefs';
 import { RepliesSheet } from '@/components/community/RepliesSheet';
 import { TopicsAdminSheet } from '@/components/community/TopicsAdminSheet';
+import { CommunityTermsGate } from '@/components/community/CommunityTermsGate';
 import { useEffect, useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
 import Animated, { FadeInDown } from 'react-native-reanimated';
@@ -65,6 +66,9 @@ export default function Circle() {
   const [talkSettings, setTalkSettings] = useState<TalkSettings>(DEFAULT_TALK_SETTINGS);
   const [newReplies, setNewReplies] = useState<{ postId: string; count: number }[]>([]);
   const repliesSeenAt = useTalkPrefs((s) => s.repliesSeenAt);
+  // Apple 1.2: the community (incl. anonymous posting) is used only after
+  // agreeing to the Terms of Use (EULA) with zero tolerance for abuse.
+  const termsAcceptedAt = useTalkPrefs((s) => s.termsAcceptedAt);
   const markRepliesSeen = useTalkPrefs((s) => s.markRepliesSeen);
 
   const [activeTab, setActiveTab] = useState<Tab>('community');
@@ -249,7 +253,10 @@ export default function Circle() {
       </Animated.View>
 
       {/* ── COMMUNITY TAB ── */}
-      {activeTab === 'community' && (
+      {activeTab === 'community' && !termsAcceptedAt && (
+        <CommunityTermsGate onDecline={() => setActiveTab('blog')} />
+      )}
+      {activeTab === 'community' && !!termsAcceptedAt && (
         <>
           {/* In-app reply notification: someone answered one of her posts */}
           {newReplyTotal > 0 && (

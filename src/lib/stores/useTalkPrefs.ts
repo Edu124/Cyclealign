@@ -19,6 +19,9 @@ interface TalkPrefsState {
   /** When she last looked at replies to her own posts (for the "new replies" alert). */
   repliesSeenAt: string | null;
   markRepliesSeen: (iso: string) => void;
+  /** When she agreed to the Terms of Use (EULA) / community rules. */
+  termsAcceptedAt: string | null;
+  acceptTerms: () => void;
   reset: () => void;
 }
 
@@ -40,7 +43,10 @@ export const useTalkPrefs = create<TalkPrefsState>()(
       recordView: (topicId, dateISO) => set((s) => ({ viewedOn: { ...s.viewedOn, [topicId]: dateISO } })),
       repliesSeenAt: null,
       markRepliesSeen: (iso) => set({ repliesSeenAt: iso }),
-      reset: () => set({ history: [], anonExplained: false, votes: {}, viewedOn: {}, repliesSeenAt: null }),
+      termsAcceptedAt: null,
+      acceptTerms: () => set({ termsAcceptedAt: new Date().toISOString() }),
+      reset: () =>
+        set({ history: [], anonExplained: false, votes: {}, viewedOn: {}, repliesSeenAt: null, termsAcceptedAt: null }),
     }),
     { name: 'cyclealign-talk', storage: createJSONStorage(() => AsyncStorage) },
   ),

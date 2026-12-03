@@ -11,7 +11,7 @@ type Section = { title: string; body: string };
 const SECTIONS: Section[] = [
   {
     title: '1. Acceptance of Terms',
-    body: `By downloading, installing or using CycleAlign ("the App"), you agree to be bound by these Terms of Service. If you do not agree, do not use the App. We may update these terms from time to time; continued use after an update constitutes acceptance of the revised terms.`,
+    body: `By downloading, installing or using CycleAlign ("the App"), you agree to be bound by these Terms of Use, which form the End User Licence Agreement (EULA) between you and CycleAlign. If you do not agree, do not use the App. We may update these terms from time to time; continued use after an update constitutes acceptance of the revised terms.`,
   },
   {
     title: '2. Description of Service',
@@ -19,7 +19,7 @@ const SECTIONS: Section[] = [
   },
   {
     title: '3. Eligibility',
-    body: `You must be at least 13 years old to use CycleAlign. By using the App you confirm that you meet this requirement. The App is designed for individuals who experience menstrual cycles and wish to align their work and daily activities with hormonal patterns.`,
+    body: `You must be at least 18 years old to use CycleAlign. By using the App you confirm that you meet this requirement. The App is designed for individuals who experience menstrual cycles and wish to align their work and daily activities with hormonal patterns.`,
   },
   {
     title: '4. User Account',
@@ -42,23 +42,27 @@ const SECTIONS: Section[] = [
     body: `You agree not to: (a) reverse-engineer, decompile or attempt to extract source code from the App; (b) use the App for any unlawful purpose; (c) attempt to gain unauthorised access to any part of our systems; (d) submit false or misleading information; or (e) resell or commercially exploit the service without our written consent.`,
   },
   {
-    title: '9. Intellectual Property',
+    title: '9. Community Rules — Zero Tolerance',
+    body: `CycleAlign's Community (Circle → Talk), including anonymous posts and replies, is for respectful support. There is NO tolerance for objectionable content or abusive users. You must not post or send: harassment, bullying, threats or hate speech; sexual or violent content; shaming of anyone's body, health or choices; spam or advertising; dangerous medical claims or unsolicited diagnoses; or anyone's personal information. "Anonymous" hides your name from other members only — every post and reply stays linked to your account so we can enforce these rules.\n\nYou can report any post or reply and hide (block) any member from the post menu. We review reports within 24 hours. We remove content that breaks these rules and suspend or permanently ban users who post it, without notice. By using the Community you agree to these rules as part of this End User Licence Agreement (EULA).`,
+  },
+  {
+    title: '10. Intellectual Property',
     body: `All content, design, trademarks and technology within CycleAlign are the exclusive property of CycleAlign and its licensors. You are granted a limited, non-exclusive, non-transferable licence to use the App for personal, non-commercial purposes. Nothing in these terms transfers any intellectual property rights to you.`,
   },
   {
-    title: '10. Limitation of Liability',
+    title: '11. Limitation of Liability',
     body: `To the maximum extent permitted by applicable law, CycleAlign and its founders, officers, employees and partners shall not be liable for any indirect, incidental, special, consequential or punitive damages arising from your use of the App, even if we have been advised of the possibility of such damages. Our total liability to you for any claim shall not exceed the amount you paid us in the 12 months preceding the claim.`,
   },
   {
-    title: '11. Termination',
+    title: '12. Termination',
     body: `We reserve the right to suspend or terminate your account if we reasonably believe you have violated these terms. You may delete your account at any time from within the App. On termination, your licence to use the App ends immediately and we will delete your data in accordance with our Privacy Policy.`,
   },
   {
-    title: '12. Governing Law',
+    title: '13. Governing Law',
     body: `These Terms are governed by the laws of India. Any disputes shall be subject to the exclusive jurisdiction of the courts located in Mumbai, Maharashtra, India. If you are a consumer resident in another country, you may also have rights under the laws of your country of residence.`,
   },
   {
-    title: '13. Contact',
+    title: '14. Contact',
     body: `For questions about these Terms, please contact us at:\n\nEmail: ${CONTACT_EMAIL}\nCycleAlign, Mumbai, India`,
   },
 ];
@@ -70,7 +74,7 @@ export default function Terms() {
         <Pressable onPress={() => router.back()} style={styles.backBtn} hitSlop={10}>
           <Text style={styles.backChevron}>‹</Text>
         </Pressable>
-        <Text style={styles.headerTitle}>Terms of Service</Text>
+        <Text style={styles.headerTitle}>Terms of Use (EULA)</Text>
         <View style={styles.backBtn} />
       </View>
 
@@ -81,7 +85,7 @@ export default function Terms() {
       >
         <Text style={styles.effectiveDate}>Effective date: {EFFECTIVE_DATE}</Text>
         <Text style={styles.intro}>
-          Please read these Terms of Service carefully before using CycleAlign. They govern
+          Please read these Terms of Use (EULA) carefully before using CycleAlign. They govern
           your access to and use of our app and services.
         </Text>
 
