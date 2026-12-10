@@ -18,6 +18,7 @@ import { useNotificationPrefs } from '@/lib/stores/useNotificationPrefs';
 import { cancelAllNotifications, recordEvents, requestPushPermission } from '@/lib/notify/service';
 import { isCurrentUserAdmin } from '@/lib/expertRequests';
 import { resetAccountScopedData } from '@/lib/accountReset';
+import { openStoreReview, storeName } from '@/lib/rating';
 
 const PHASE_LABELS: Record<string, string> = {
   menstrual: 'Menstrual',
@@ -253,6 +254,31 @@ export default function Profile() {
               thumbColor="#FFFFFF"
             />
           </View>
+          {Platform.OS !== 'web' && (
+            <>
+              <View style={styles.divider} />
+              <View style={styles.settingRow}>
+                <View style={styles.settingText}>
+                  <Text style={styles.settingTitle}>Enjoying CycleAlign?</Text>
+                  <Text style={styles.settingDesc}>
+                    A quick rating on {storeName()} helps more women find the app.
+                  </Text>
+                </View>
+                <Pressable
+                  style={styles.rateBtn}
+                  onPress={() => {
+                    openStoreReview().then((how) =>
+                      recordEvents([{ at: Date.now(), status: 'prompt_accepted', type: 'rating_prompt', channel: 'in_app', detail: `profile:${how}` }]),
+                    );
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Rate CycleAlign on ${storeName()}`}
+                >
+                  <Text style={styles.rateBtnText}>★ Rate</Text>
+                </Pressable>
+              </View>
+            </>
+          )}
           <View style={styles.divider} />
           <View style={styles.settingRow}>
             <View style={styles.settingText}>
@@ -491,6 +517,8 @@ const styles = StyleSheet.create({
   settingText: { flex: 1 },
   settingTitle: { fontSize: 15, fontWeight: '700', color: palette.ink },
   settingDesc: { fontSize: 12, color: palette.muted, marginTop: 3, lineHeight: 17 },
+  rateBtn: { backgroundColor: palette.lavenderDeep, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 9 },
+  rateBtnText: { color: '#FFFFFF', fontWeight: '800', fontSize: 14 },
   settingLink: { fontSize: 12.5, fontWeight: '700', color: palette.lavenderDeep, marginTop: 6 },
   versionToggle: {
     flexDirection: 'row',

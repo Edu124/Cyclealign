@@ -22,9 +22,9 @@ export const IOS_APP_ID = '6788590698';
 export const ANDROID_PACKAGE = 'com.cyclealign.app';
 
 export const RATING_RULES = {
-  minDaysSinceFirstOpen: 5,
-  minActiveDays: 4,
-  minCheckIns: 3,
+  minDaysSinceFirstOpen: 3,
+  minActiveDays: 3,
+  minCheckIns: 2,
   daysBetweenAsks: 30,
   maxAsks: 3,
 };
