@@ -2,6 +2,7 @@ import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import type { PostReply, TopicFormat, TopicPhaseTag, WeeklyTopic } from '@/types/models';
 import { fetchActiveTopic } from '@/lib/community';
 import { isWithinWindow } from './selectTopic';
+import { readFeed } from './feedSource';
 
 /**
  * Live topics inside their window, and scheduled topics once their start time
@@ -110,12 +111,14 @@ export async function fetchPollResults(topicId: string, optionCount: number): Pr
 
 export async function fetchReplies(postId: string): Promise<PostReply[]> {
   if (!isSupabaseConfigured || !isUuid(postId)) return [];
-  const { data } = await supabase
-    .from('post_replies')
-    .select('id, post_id, user_id, content, is_anonymous, created_at')
-    .eq('post_id', postId)
-    .order('created_at', { ascending: true })
-    .limit(100);
+  const { data } = await readFeed<any[]>('replies', (source) =>
+    supabase
+      .from(source)
+      .select('id, post_id, user_id, content, is_anonymous, created_at')
+      .eq('post_id', postId)
+      .order('created_at', { ascending: true })
+      .limit(100),
+  );
   const rows = data ?? [];
   const named = [...new Set(rows.filter((r) => !r.is_anonymous).map((r) => r.user_id))];
   const names: Record<string, string> = {};
@@ -471,9 +474,17 @@ export async function fetchNewRepliesToMine(sinceISO: string | null): Promise<{ 
   const { data: mine } = await supabase.from('community_posts').select('id').eq('user_id', user.id).limit(200);
   const ids = (mine ?? []).map((p) => p.id);
   if (!ids.length) return [];
-  let q = supabase.from('post_replies').select('post_id, created_at, user_id').in('post_id', ids).neq('user_id', user.id);
-  if (sinceISO) q = q.gt('created_at', sinceISO);
-  const { data } = await q.limit(200);
+  // Other people's anonymous replies arrive with user_id blanked (0021), so
+  // "not mine" has to include null.
+  const { data } = await readFeed<any[]>('replies', (source) => {
+    let q = supabase
+      .from(source)
+      .select('post_id, created_at, user_id')
+      .in('post_id', ids)
+      .or(`user_id.is.null,user_id.neq.${user.id}`);
+    if (sinceISO) q = q.gt('created_at', sinceISO);
+    return q.limit(200);
+  });
   const counts: Record<string, number> = {};
   (data ?? []).forEach((r) => {
     counts[r.post_id] = (counts[r.post_id] ?? 0) + 1;

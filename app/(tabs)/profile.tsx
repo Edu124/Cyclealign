@@ -12,6 +12,8 @@ import { usePrediction } from '@/lib/hooks/usePrediction';
 import { resolveMode } from '@/lib/adaptive/mode';
 import { CONTEXT_LABEL, REGULARITY_LABEL } from '@/components/adaptive/PersonalizeForm';
 import { useLifeStage } from '@/lib/hooks/useLifeStage';
+import { isAdult } from '@/lib/partner/partnerShared';
+import { PREMIUM_PURCHASES_ENABLED } from '@/lib/stores/useSubscription';
 import { deleteAccountData, pushProfile } from '@/lib/sync';
 import { signOut } from '@/lib/auth';
 import { useNotificationPrefs } from '@/lib/stores/useNotificationPrefs';
@@ -76,6 +78,8 @@ export default function Profile() {
   // date saves it to the profile and syncs to the cloud immediately.
   function saveBirthday(iso: string) {
     setBirthDraft(iso);
+    // 18+ only (Terms §3): an under-18 date is not saved or synced.
+    if (isAdult(iso) === false) return;
     if (!profile) return;
     const updated = { ...profile, birthDate: iso };
     setProfile(updated);
@@ -226,6 +230,12 @@ export default function Profile() {
                   disableFuture
                   initialView="years"
                 />
+                {isAdult(birthDraft) === false && (
+                  <Text style={styles.ageNotice}>
+                    CycleAlign is for adults aged 18 and over, so this date wasn't saved. If it's a mistake, pick
+                    your correct birth date.
+                  </Text>
+                )}
               </>
             )}
           </Card>
@@ -338,10 +348,12 @@ export default function Profile() {
           <View style={styles.divider} />
           <LinkRow label="Terms & Conditions" onPress={() => router.push('/terms')} />
           <View style={styles.divider} />
-          {/* Premium uses an external payment link — not allowed on iOS
-              (App Store guideline 3.1.1). Hidden there until Apple IAP is
-              integrated; Android (direct APK) keeps it. */}
-          {Platform.OS !== 'ios' && (
+          {/* Premium used external Razorpay payment links, which neither store
+              allows for digital subscriptions (App Store 3.1.1, Google Play
+              Payments policy), and nothing activated Premium after paying.
+              Hidden on every platform until store billing (Apple IAP + Google
+              Play Billing) with a Manage/Cancel button is built. */}
+          {PREMIUM_PURCHASES_ENABLED && (
             <>
               <LinkRow label="Go Premium 🌿" onPress={() => router.push('/paywall')} />
               <View style={styles.divider} />
@@ -576,4 +588,5 @@ const styles = StyleSheet.create({
   pwSaveBtnText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
   successRow: { alignItems: 'center', paddingVertical: 16 },
   successText: { fontSize: 16, fontWeight: '700', color: '#56723F' },
+  ageNotice: { fontSize: 13, lineHeight: 19, color: '#B5493B', marginTop: 8 },
 });

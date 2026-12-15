@@ -48,6 +48,10 @@ const DAYS = BUNDLED_LIBRARY.config.planDays;
 const NOW = new Date(2026, 10, 11, 7, 0, 0);
 const TODAY = '2026-11-11';
 
+// Pin the wall clock too (ledger/extras code reads Date.now()), so these tests
+// don't start failing once the real date moves past the fixed 4-week window.
+jest.useFakeTimers({ now: NOW, doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'setInterval', 'clearTimeout', 'clearInterval', 'clearImmediate', 'queueMicrotask', 'hrtime', 'performance', 'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback'] });
+
 function args(day = 8, over: Partial<SyncArgs['prefs']> = {}): SyncArgs {
   const last = addDaysISO(TODAY, -(day - 1));
   return {

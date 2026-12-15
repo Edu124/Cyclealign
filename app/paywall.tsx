@@ -1,5 +1,6 @@
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { PREMIUM_PURCHASES_ENABLED } from '@/lib/stores/useSubscription';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { dash, palette, spacing } from '@/theme';
@@ -42,6 +43,8 @@ const FEATURE_TABLE: FeatureRow[] = [
 export default function Paywall() {
   const { feature } = useLocalSearchParams<{ feature?: string }>();
   const gate = feature ? FEATURE_GATES[feature] : null;
+  // Not on sale until store billing is built — an old link lands on Profile.
+  if (!PREMIUM_PURCHASES_ENABLED) return <Redirect href="/profile" />;
 
   function subscribe(plan: 'monthly' | 'annual') {
     const url = plan === 'monthly' ? RAZORPAY_MONTHLY_LINK : RAZORPAY_ANNUAL_LINK;

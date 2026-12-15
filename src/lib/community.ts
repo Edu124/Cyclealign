@@ -1,5 +1,6 @@
 import { supabase, isSupabaseConfigured } from './supabase';
 import { COMMUNITY_SHARE_PHASE_COLUMN } from '@/lib/communityPrivacy';
+import { readFeed } from '@/lib/talk/feedSource';
 import type { CommunityPost, DopamineItem, ReactionType, WeeklyTopic } from '@/types/models';
 
 export async function fetchActiveTopic(): Promise<WeeklyTopic | null> {
@@ -24,28 +25,30 @@ export async function fetchActiveTopic(): Promise<WeeklyTopic | null> {
 
 export async function fetchPosts(topicId?: string): Promise<CommunityPost[]> {
   if (!isSupabaseConfigured) return [];
-  let query = supabase
-    .from('community_posts')
-    .select('id, user_id, topic_id, content, is_anonymous, phase_key, created_at')
-    .order('created_at', { ascending: false })
-    .limit(60);
-  if (topicId) query = query.eq('topic_id', topicId);
-
-  const { data: posts } = await query;
+  const { data: posts } = await readFeed<any[]>('posts', (source) => {
+    let query = supabase
+      .from(source)
+      .select('id, user_id, topic_id, content, is_anonymous, phase_key, created_at')
+      .order('created_at', { ascending: false })
+      .limit(60);
+    if (topicId) query = query.eq('topic_id', topicId);
+    return query;
+  });
   if (!posts || posts.length === 0) return [];
 
   const postIds = posts.map((p) => p.id);
-  const { data: reactions } = await supabase
-    .from('post_reactions')
-    .select('post_id, reaction_type, user_id')
-    .in('post_id', postIds);
+  const { data: reactions } = await readFeed<any[]>('reactions', (source) =>
+    supabase.from(source).select('post_id, reaction_type, user_id').in('post_id', postIds),
+  );
 
   const { data: { user } } = await supabase.auth.getUser();
   const currentUserId = user?.id;
 
   // Reply counts (Talk v2 — empty on a database without the replies table).
   const replyCounts: Record<string, number> = {};
-  const { data: replies } = await supabase.from('post_replies').select('post_id').in('post_id', postIds);
+  const { data: replies } = await readFeed<any[]>('replies', (source) =>
+    supabase.from(source).select('post_id').in('post_id', postIds),
+  );
   (replies ?? []).forEach((r) => { replyCounts[r.post_id] = (replyCounts[r.post_id] ?? 0) + 1; });
 
   // The question each topic reply answered, so older answers stay readable in the feed.

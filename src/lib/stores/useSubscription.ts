@@ -2,6 +2,13 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+/**
+ * Selling Premium is switched off until store billing exists (Apple IAP +
+ * Google Play Billing, with a Manage/Cancel button and a renewal reminder).
+ * The old Razorpay payment links broke both stores' payment rules.
+ */
+export const PREMIUM_PURCHASES_ENABLED = false;
+
 export type SubscriptionTier = 'free' | 'premium';
 export type SubscriptionPlan = 'monthly' | 'annual';
 
