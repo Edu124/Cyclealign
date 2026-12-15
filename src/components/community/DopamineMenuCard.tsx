@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
-  Animated as RNAnimated,
+  AppState,
   Image,
   KeyboardAvoidingView,
   Modal,
@@ -18,6 +18,8 @@ import { ratingFor } from '@/lib/retailTherapy/catalog';
 import { sendOrderNotification } from '@/lib/notifications';
 import { CATEGORIES, MOODS, SHOP_CATALOG, type ShopCategory, type ShopMood, type ShopProduct } from '@/lib/shop/catalog';
 import type { PhaseKey } from '@/types/models';
+import { ORDER_STAGES, dayLabel, isDelivered, stageAt, stageTimeLabel } from '@/lib/shop/orderTimeline';
+import { ordersToTrack, useShopOrders, type ShopOrder } from '@/lib/stores/useShopOrders';
 
 interface CartItem {
   id: string;
@@ -73,15 +75,6 @@ function formatPrice(p: number) {
 
 type CheckoutStep = 'cart' | 'address' | 'payment' | 'confirm' | 'track';
 
-const TRACK_STAGES = [
-  { key: 'placed',    label: 'Order Placed',       emoji: '📋', done: true  },
-  { key: 'process',   label: 'Processing',          emoji: '⚙️', done: true  },
-  { key: 'packed',    label: 'Packed & Ready',      emoji: '📦', done: true  },
-  { key: 'shipped',   label: 'Shipped',             emoji: '🚚', done: false },
-  { key: 'delivery',  label: 'Out for Delivery',    emoji: '🏠', done: false },
-  { key: 'delivered', label: 'Delivered',           emoji: '🎉', done: false },
-];
-
 interface Props {
   phaseKey: PhaseKey;
   /** No cycle phase to tune to (irregular / perimenopause): show a neutral mix instead of an invented phase. */
@@ -113,7 +106,14 @@ export function DopamineMenuCard({ phaseKey, neutral = false }: Props) {
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [step, setStep] = useState<CheckoutStep>('cart');
   const [address, setAddress] = useState({ name: '', street: '', city: '' });
-  const [orderNumber] = useState(() => `CA${Math.floor(100000 + Math.random() * 900000)}`);
+  // Orders are saved on the phone and move through their stages in real time
+  // (lib/shop/orderTimeline) — not all at once.
+  const orders = useShopOrders((s) => s.orders);
+  const saveOrder = useShopOrders((s) => s.placeOrder);
+  const [trackingId, setTrackingId] = useState<string | null>(null);
+  const trackedOrder = orders.find((o) => o.id === trackingId) ?? null;
+  const now = useNow(30_000);
+  const activeOrders = ordersToTrack(orders, now);
 
   // ── Browse (brief section 4), filter & sort ───────────────────────────────
   const [category, setCategory] = useState<ShopCategory | 'all'>('all');
@@ -210,9 +210,20 @@ export function DopamineMenuCard({ phaseKey, neutral = false }: Props) {
   }
 
   function placeOrder() {
+    const order = saveOrder(
+      cart.map((i) => ({ id: i.id, emoji: i.emoji, name: i.name, qty: i.qty })),
+      cartTotal,
+    );
+    setTrackingId(order.id);
     setStep('confirm');
     setCart([]);
     sendOrderNotification();
+  }
+
+  function openTracking(id: string) {
+    setTrackingId(id);
+    setStep('track');
+    setCheckoutOpen(true);
   }
 
   return (
@@ -263,6 +274,34 @@ export function DopamineMenuCard({ phaseKey, neutral = false }: Props) {
           ✨ Feel-good shopping — zero charges, zero delivery, 100% dopamine
         </Text>
       </View>
+
+      {/* Orders on their way — reopen the tracker any time */}
+      {activeOrders.map((o) => {
+        const st = ORDER_STAGES[stageAt(o.stageTimes, now)];
+        const done = isDelivered(o.stageTimes, now);
+        return (
+          <Pressable
+            key={o.id}
+            onPress={() => openTracking(o.id)}
+            style={[styles.orderStrip, { borderColor: phaseColor + '55' }]}
+            accessibilityRole="button"
+            accessibilityLabel={`Track order ${o.id}, ${st.label}`}
+          >
+            <Text style={styles.orderStripEmoji}>{st.emoji}</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.orderStripTitle}>
+                Order #{o.id} · <Text style={{ color: phaseColor }}>{st.label}</Text>
+              </Text>
+              <Text style={styles.orderStripSub}>
+                {done
+                  ? `Delivered ${stageTimeLabel(o.stageTimes[o.stageTimes.length - 1], now).toLowerCase()}`
+                  : `Arriving ${dayLabel(o.stageTimes[o.stageTimes.length - 1], now)}`}
+              </Text>
+            </View>
+            <Text style={[styles.orderStripCta, { color: phaseColor }]}>Track ›</Text>
+          </Pressable>
+        );
+      })}
 
       {/* Shop by mood (brief section 4) */}
       <Text style={styles.navLabel}>Shop by mood</Text>
@@ -653,17 +692,18 @@ export function DopamineMenuCard({ phaseKey, neutral = false }: Props) {
                 onBack={() => setStep('address')}
               />
             )}
-            {step === 'confirm' && (
+            {step === 'confirm' && trackedOrder && (
               <ConfirmStep
-                orderNumber={orderNumber}
+                orderNumber={trackedOrder.id}
                 phaseColor={phaseColor}
                 onTrack={() => setStep('track')}
                 onClose={closeCheckout}
               />
             )}
-            {step === 'track' && (
+            {step === 'track' && trackedOrder && (
               <TrackStep
-                orderNumber={orderNumber}
+                order={trackedOrder}
+                now={now}
                 phaseColor={phaseColor}
                 onClose={closeCheckout}
               />
@@ -807,38 +847,16 @@ function ConfirmStep({ orderNumber, phaseColor, onTrack, onClose }: {
   );
 }
 
-function TrackStep({ orderNumber, phaseColor, onClose }: {
-  orderNumber: string;
+function TrackStep({ order, now, phaseColor, onClose }: {
+  order: ShopOrder;
+  now: number;
   phaseColor: string;
   onClose: () => void;
 }) {
-  const [activeStage, setActiveStage] = useState(2);
-  const progressAnim = useRef(new RNAnimated.Value(2)).current;
-
-  useEffect(() => {
-    let stage = 2;
-    const advance = () => {
-      if (stage >= TRACK_STAGES.length - 1) return;
-      stage += 1;
-      setActiveStage(stage);
-      RNAnimated.timing(progressAnim, {
-        toValue: stage,
-        duration: 800,
-        useNativeDriver: false,
-      }).start();
-      if (stage < TRACK_STAGES.length - 1) {
-        setTimeout(advance, 2200);
-      }
-    };
-    const timer = setTimeout(advance, 1400);
-    return () => clearTimeout(timer);
-  }, []);
-
-  const estimatedDate = (() => {
-    const d = new Date();
-    d.setDate(d.getDate() + 2);
-    return d.toLocaleDateString('en-IN', { weekday: 'short', month: 'short', day: 'numeric' });
-  })();
+  const activeStage = stageAt(order.stageTimes, now);
+  const delivered = activeStage >= ORDER_STAGES.length - 1;
+  const deliveredAt = order.stageTimes[order.stageTimes.length - 1];
+  const itemCount = order.items.reduce((n, i) => n + i.qty, 0);
 
   return (
     <View style={styles.stepWrap}>
@@ -848,15 +866,23 @@ function TrackStep({ orderNumber, phaseColor, onClose }: {
       </View>
 
       <View style={[styles.orderBadge, { backgroundColor: phaseColor + '18' }]}>
-        <Text style={[styles.orderBadgeNum, { color: phaseColor }]}>#{orderNumber}</Text>
-        <Text style={styles.orderBadgeEst}>Est. delivery: {estimatedDate}</Text>
+        <Text style={[styles.orderBadgeNum, { color: phaseColor }]}>#{order.id}</Text>
+        <Text style={styles.orderBadgeEst}>
+          {delivered
+            ? `Delivered ${stageTimeLabel(deliveredAt, now).toLowerCase()}`
+            : `Est. delivery: ${dayLabel(deliveredAt, now)}`}
+        </Text>
+        <Text style={styles.orderBadgeItems} numberOfLines={1}>
+          {order.items.map((i) => i.emoji).join(' ')} · {itemCount} item{itemCount === 1 ? '' : 's'} · {formatPrice(order.total)}
+        </Text>
       </View>
 
       <View style={styles.timeline}>
-        {TRACK_STAGES.map((stage, i) => {
-          const isCompleted = i < activeStage;
-          const isActive = i === activeStage;
+        {ORDER_STAGES.map((stage, i) => {
+          const isCompleted = i < activeStage || (delivered && i === activeStage);
+          const isActive = i === activeStage && !delivered;
           const isPending = i > activeStage;
+          const at = order.stageTimes[i];
           return (
             <View key={stage.key} style={styles.timelineRow}>
               {/* Connector line above (skip first) */}
@@ -886,13 +912,9 @@ function TrackStep({ orderNumber, phaseColor, onClose }: {
                   ]}>
                     {stage.label}
                   </Text>
-                  {isActive && (
-                    <Animated.Text style={[styles.timelineActive, { color: phaseColor }]}>
-                      In progress...
-                    </Animated.Text>
-                  )}
-                  {isCompleted && i === 0 && (
-                    <Text style={styles.timelineSub}>Just placed ✓</Text>
+                  {!isPending && <Text style={styles.timelineSub}>{stageTimeLabel(at, now)}</Text>}
+                  {isPending && i === ORDER_STAGES.length - 1 && (
+                    <Text style={styles.timelineSub}>Expected {dayLabel(at, now)}</Text>
                   )}
                 </View>
               </View>
@@ -902,7 +924,11 @@ function TrackStep({ orderNumber, phaseColor, onClose }: {
       </View>
 
       <View style={styles.noChargeNotice}>
-        <Text style={styles.noChargeText}>💫 Your dopamine delivery is purely magical — no real courier needed</Text>
+        <Text style={styles.noChargeText}>
+          {delivered
+            ? '🎉 Delivered with love — hope it made your day a little brighter'
+            : '💫 Your dopamine delivery is purely magical — no real courier needed. Check back to see it move along.'}
+        </Text>
       </View>
 
       <Pressable style={[styles.stepBtn, { backgroundColor: phaseColor }]} onPress={onClose}>
@@ -912,7 +938,31 @@ function TrackStep({ orderNumber, phaseColor, onClose }: {
   );
 }
 
+/** Current time, refreshed every `everyMs` and whenever the app comes back to the foreground. */
+function useNow(everyMs: number): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const tick = () => setNow(Date.now());
+    const timer = setInterval(tick, everyMs);
+    const sub = AppState.addEventListener('change', (st) => st === 'active' && tick());
+    return () => {
+      clearInterval(timer);
+      sub.remove();
+    };
+  }, [everyMs]);
+  return now;
+}
+
 const styles = StyleSheet.create({
+  orderStrip: {
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+    backgroundColor: '#FBF8F4', borderRadius: 14, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 10,
+  },
+  orderStripEmoji: { fontSize: 20 },
+  orderStripTitle: { fontSize: 13, fontWeight: '700', color: dash.ink },
+  orderStripSub: { fontSize: 12, color: dash.muted, marginTop: 1 },
+  orderStripCta: { fontSize: 13, fontWeight: '800' },
+  orderBadgeItems: { fontSize: 12, color: dash.inkSoft, marginTop: 4 },
   card: {
     backgroundColor: dash.card,
     borderRadius: 20,
