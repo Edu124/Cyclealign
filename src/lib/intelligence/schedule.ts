@@ -7,6 +7,7 @@ import {
   todayISO,
 } from '@/lib/dates';
 import { phaseForDay } from '@/lib/prediction/phases';
+import { cycleDayOn } from '@/lib/prediction/engine';
 import { getPhases } from '@/lib/prediction/phases';
 import {
   ACTIVITY_WINDOWS,
@@ -48,12 +49,7 @@ export function phaseForDateFromPrediction(
   prediction: Prediction,
   dateISO: string,
 ): PhaseKey {
-  return phaseForDate(
-    dateISO,
-    prediction.periodWindow.start,
-    prediction.cycleLength,
-    periodLengthOf(prediction),
-  );
+  return phaseForDay(cycleDayOn(prediction, dateISO), prediction.cycleLength, periodLengthOf(prediction));
 }
 
 export interface DailyBriefing {
@@ -91,7 +87,6 @@ export function weekOutlook(
   now: Date = new Date(),
   days = 7,
 ): DayOutlook[] {
-  const anchor = prediction.periodWindow.start;
   const cycleLength = prediction.cycleLength;
   const periodLength = periodLengthOf(prediction);
   const today = todayISO(now);
@@ -99,9 +94,7 @@ export function weekOutlook(
   const out: DayOutlook[] = [];
   for (let i = 0; i < days; i++) {
     const dateISO = addDaysISO(today, i);
-    const elapsed = daysBetween(fromISODate(anchor), fromISODate(dateISO));
-    const mod = ((elapsed % cycleLength) + cycleLength) % cycleLength;
-    const dayOfCycle = mod + 1;
+    const dayOfCycle = cycleDayOn(prediction, dateISO);
     const phase = phaseForDay(dayOfCycle, cycleLength, periodLength);
     const d = fromISODate(dateISO);
     out.push({

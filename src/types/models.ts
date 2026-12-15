@@ -69,6 +69,12 @@ export interface Prediction {
   periodWindow: DateRange; // current/most-recent period span
   /** True when today has passed the expected next period start and no new period has been logged. */
   isOverdue: boolean;
+  /**
+   * Days past the expected start with no new period logged (0 when not late).
+   * While late (up to LATE_GRACE_DAYS) she stays in late luteal of the SAME
+   * cycle — the app never pretends a new period has started.
+   */
+  daysLate?: number;
   /** Her recent completed cycles (2+), kept as a range — the estimate is never a guarantee. */
   cycleRange?: { min: number; max: number; typical: number; count: number };
 }

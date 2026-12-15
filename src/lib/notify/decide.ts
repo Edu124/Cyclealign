@@ -379,7 +379,7 @@ export function buildPlan(input: PlanInput): Plan {
       const m = reminder('period_confirmation');
       const regular = ctx.confidence === 'low' || ctx.confidence === 'ok';
       // The day after the estimated start, only while no new period is logged.
-      if (p && m && regular && p.isOverdue && p.dayOfCycle === 2) {
+      if (p && m && regular && (p.daysLate ?? 0) === 1) {
         if (inQuietHours(evening.getHours(), config)) {
           result.skips.push({ localDate: date, type: 'period_confirmation', reason: 'quiet_hours' });
         } else if (evening.getTime() > now.getTime() && !sentOn(date, 'period_confirmation')) {

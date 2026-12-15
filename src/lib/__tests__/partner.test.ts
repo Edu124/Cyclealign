@@ -37,9 +37,11 @@ describe('partner outlook (next 7 days)', () => {
     });
     expect(out).toHaveLength(7);
     expect(out[0].date).toBe(addDaysISO(TODAY, 1));
-    // Day 26 today → late luteal, then a new period (same day-count convention as the app's engine).
-    expect(out.slice(0, 3).every((d) => d.kind === 'winding')).toBe(true);
-    expect(out[3].kind).toBe('period');
+    // Day 26 today → late luteal, then the new period from the due date
+    // (June-style: start + 28), exactly where the app's calendar puts it.
+    expect(out.slice(0, 2).every((d) => d.kind === 'winding')).toBe(true);
+    expect(out[2].date).toBe(addDaysISO(TODAY, 3));
+    expect(out[2].kind).toBe('period');
     Object.values(OUTLOOK_LABEL).forEach((l) => expect(l).not.toMatch(/fertil|ovulat|pregnan/i));
   });
 

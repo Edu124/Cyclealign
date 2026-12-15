@@ -199,9 +199,9 @@ export default function Profile() {
               </Text>
             </View>
             <Text style={styles.nextPeriod}>
-              Next period in {prediction.daysUntilNextPeriod > 0
-                ? `${prediction.daysUntilNextPeriod} days`
-                : 'approx. today'}
+              {(prediction.daysLate ?? 0) > 0
+                ? `Period is ${prediction.daysLate} day${prediction.daysLate === 1 ? '' : 's'} late — log it when it starts`
+                : `Next period in ${prediction.daysUntilNextPeriod > 0 ? `${prediction.daysUntilNextPeriod} days` : 'approx. today'}`}
             </Text>
           </Card>
         </Animated.View>

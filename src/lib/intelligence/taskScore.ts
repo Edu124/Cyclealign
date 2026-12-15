@@ -1,5 +1,6 @@
 import { Prediction } from '@/types/models';
-import { addDaysISO, daysBetween, fromISODate, todayISO } from '@/lib/dates';
+import { addDaysISO, todayISO } from '@/lib/dates';
+import { cycleDayOn } from '@/lib/prediction/engine';
 import {
   CapacityPhase,
   capacityPhaseFromDay,
@@ -96,12 +97,9 @@ export function phaseForDate(
   dateISO: string,
   prediction: Prediction,
 ): CapacityPhase {
-  const anchor = prediction.periodWindow.start;
   const L = prediction.cycleLength;
   const P = periodLengthOf(prediction);
-  const elapsed = daysBetween(fromISODate(anchor), fromISODate(dateISO));
-  const dayOfCycle = ((elapsed % L) + L) % L + 1;
-  return capacityPhaseFromDay(dayOfCycle, L, P);
+  return capacityPhaseFromDay(cycleDayOn(prediction, dateISO), L, P);
 }
 
 export interface TaskScoreResult {

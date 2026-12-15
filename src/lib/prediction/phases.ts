@@ -16,13 +16,23 @@ export const PHASE_ORDER: PhaseKey[] = [
  *
  * Day ranges are 1-based and inclusive.
  */
+/**
+ * Estimated ovulation day (1-based): 14 days before the next period, i.e. day
+ * cycleLength − 14 (day 14 of a 28-day cycle), never inside the period. The
+ * engine's ovulation date and fertile window use this same day.
+ */
+export function ovulationDayFor(cycleLength: number, periodLength: number): number {
+  const clampedPeriod = Math.max(1, Math.min(Math.round(periodLength) || 5, 15));
+  return Math.max(clampedPeriod + 2, cycleLength - 14);
+}
+
 export function getPhases(
   cycleLength: number,
   periodLength: number,
 ): PhaseInfo[] {
   const clampedPeriod = Math.max(1, Math.min(Math.round(periodLength) || 5, 15));
   // Ovulation day, 1-based. Guard so it never collides with the period.
-  const ovulationDay = Math.max(clampedPeriod + 2, cycleLength - 14);
+  const ovulationDay = ovulationDayFor(cycleLength, clampedPeriod);
   // Treat ovulation as a short 3-day window centred on the ovulation day.
   const ovStart = Math.max(clampedPeriod + 1, ovulationDay - 1);
   const ovEnd = Math.min(cycleLength - 1, ovulationDay + 1);

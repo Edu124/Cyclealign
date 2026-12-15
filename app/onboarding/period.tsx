@@ -7,7 +7,7 @@ import { useOnboarding } from '@/lib/stores/useOnboarding';
 import { resolveMode } from '@/lib/adaptive/mode';
 import { predict } from '@/lib/prediction/engine';
 import { getPhases } from '@/lib/prediction/phases';
-import { addDaysISO, daysBetween, fromISODate, todayISO } from '@/lib/dates';
+import { fromISODate } from '@/lib/dates';
 import { phaseBanner, phaseColors, palette } from '@/theme';
 import { fonts } from '@/theme/fonts';
 import type { PhaseKey } from '@/types/models';
@@ -163,14 +163,11 @@ export default function PeriodStep() {
     : null;
 
   // True when the entered date is older than one cycle — the engine rolled forward.
-  const wasRolledForward = lastPeriodStart && prediction
-    ? daysBetween(fromISODate(lastPeriodStart), fromISODate(todayISO())) > prediction.cycleLength
-    : false;
+  // (A period up to 14 days late is NOT rolled forward — she is just late.)
+  const wasRolledForward = !!(lastPeriodStart && prediction && prediction.periodWindow.start !== lastPeriodStart);
 
-  // Derive the estimated current cycle start from the prediction.
-  const estimatedCycleStart = prediction
-    ? addDaysISO(prediction.nextPeriodStart, -prediction.cycleLength)
-    : null;
+  // The estimated current cycle start, straight from the prediction.
+  const estimatedCycleStart = prediction ? prediction.periodWindow.start : null;
 
   return (
     <StepScaffold

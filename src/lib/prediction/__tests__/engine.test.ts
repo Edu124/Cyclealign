@@ -37,10 +37,11 @@ describe('LocalStatisticalEngine', () => {
       avgPeriodLength: 5,
       now: now('2026-06-10'),
     });
-    // Next period June 29 -> ovulation June 15.
-    expect(p.ovulationDate).toBe('2026-06-15');
-    expect(p.fertileWindow.start).toBe('2026-06-10'); // 5 days before
-    expect(p.fertileWindow.end).toBe('2026-06-16'); // 1 day after
+    // 28-day cycle -> ovulation on day 14 (June 14), the centre of the
+    // Ovulatory phase (days 13–15), 14 days before the next luteal ends.
+    expect(p.ovulationDate).toBe('2026-06-14');
+    expect(p.fertileWindow.start).toBe('2026-06-09'); // 5 days before
+    expect(p.fertileWindow.end).toBe('2026-06-15'); // 1 day after
   });
 
   it('reports the correct phase across the cycle', () => {

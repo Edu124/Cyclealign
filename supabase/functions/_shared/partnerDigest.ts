@@ -165,21 +165,48 @@ function effectiveCycleLength(avgCycleLength: number, starts: string[]): number 
   return clampCycle(avgCycleLength);
 }
 
-/** Capacity phase (menstrual / follicular / ovulatory / early or late luteal) for a date. */
+/** Days a period may be late and still count as the end of the same cycle (app: LATE_GRACE_DAYS). */
+const LATE_GRACE_DAYS = 14;
+
+/**
+ * Capacity phase (menstrual / follicular / ovulatory / early or late luteal)
+ * for a date. Mirrors the app exactly:
+ *  • today (asOfISO, defaults to the date itself) — the engine's rule: a period
+ *    up to 14 days late stays late luteal; the due day is the last cycle day.
+ *  • future dates — projected like the app's calendar (cycleDayOn): the next
+ *    period starts on the due date, or tomorrow if she is already late.
+ */
 export function capacityPhaseForDate(input: {
   lastPeriodStart: string;
   avgCycleLength: number;
   avgPeriodLength: number;
   periodStarts: string[];
   todayISO: string;
+  /** The real "today" when projecting a future date (partner outlook). */
+  asOfISO?: string;
 }): CapacityPhase {
   const cycleLength = effectiveCycleLength(input.avgCycleLength, input.periodStarts);
   const periodLength = Math.max(1, Math.min(Math.round(input.avgPeriodLength) || 5, 15));
 
-  let elapsed = isoToDays(input.todayISO) - isoToDays(input.lastPeriodStart);
-  while (elapsed > cycleLength) elapsed -= cycleLength;
-  if (elapsed < 0) elapsed = 0;
-  const dayOfCycle = Math.min(elapsed + 1, cycleLength);
+  const start = isoToDays(input.lastPeriodStart);
+  const target = isoToDays(input.todayISO);
+  const asOf = isoToDays(input.asOfISO ?? input.todayISO);
+  const pastDueNow = asOf - start - cycleLength;
+  const lateNow = pastDueNow > 0 && pastDueNow <= LATE_GRACE_DAYS;
+
+  let dayOfCycle: number;
+  if (target <= asOf) {
+    if (lateNow && target - start > cycleLength) return 'luteal_late';
+    let elapsed = target - start;
+    while (elapsed > cycleLength) elapsed -= cycleLength;
+    if (elapsed < 0) elapsed = 0;
+    dayOfCycle = Math.min(elapsed + 1, cycleLength);
+  } else if (lateNow) {
+    dayOfCycle = ((target - (asOf + 1)) % cycleLength) + 1;
+  } else {
+    const e = target - start;
+    dayOfCycle = (((e % cycleLength) + cycleLength) % cycleLength) + 1;
+  }
 
   const ovulationDay = Math.max(periodLength + 2, cycleLength - 14);
   const ovStart = Math.max(periodLength + 1, ovulationDay - 1);
@@ -336,7 +363,7 @@ export function partnerOutlook(input: {
   const out: OutlookDay[] = [];
   for (let i = 1; i <= (input.days ?? 7); i++) {
     const date = addDaysToIso(input.todayISO, i);
-    out.push({ date, kind: CAPACITY_TO_OUTLOOK[capacityPhaseForDate({ ...input, todayISO: date })] });
+    out.push({ date, kind: CAPACITY_TO_OUTLOOK[capacityPhaseForDate({ ...input, todayISO: date, asOfISO: input.todayISO })] });
   }
   return out;
 }
