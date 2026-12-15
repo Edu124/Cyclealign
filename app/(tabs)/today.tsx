@@ -15,6 +15,7 @@ import { PeriodCheckInModal } from '@/components/dashboard/PeriodCheckInModal';
 import { LeadershipStateCard } from '@/components/adaptive/LeadershipStateCard';
 import { OptimizeDayModal } from '@/components/adaptive/OptimizeDayModal';
 import { ClinicianPromptCard, PatternsCard, PersonalizePromptCard } from '@/components/adaptive/InsightCards';
+import { PartnerIntroCard } from '@/components/partner/PartnerIntroCard';
 import { useAdaptive } from '@/lib/adaptive/useAdaptive';
 import { phaseReliability } from '@/lib/adaptive/mode';
 import { EditPeriodDatesModal } from '@/components/dashboard/EditPeriodDatesModal';
@@ -139,6 +140,7 @@ export default function Today() {
           </Animated.View>
 
           <ClinicianPromptCard />
+          <PartnerIntroCard />
 
           <Animated.View entering={FadeInDown.delay(115).duration(450)}>
             <QuickLogCard dateISO={dateISO} />
@@ -204,6 +206,7 @@ export default function Today() {
 
         <PersonalizePromptCard />
         <ClinicianPromptCard />
+        <PartnerIntroCard />
 
         {saleLive && (
           <Animated.View entering={FadeInDown.delay(100).duration(450)}>

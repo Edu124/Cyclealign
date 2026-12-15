@@ -265,7 +265,16 @@ export default function PartnerHome() {
                   {link!.sharedMood ? ` mood ${MOOD_LABEL[link!.sharedMood] ?? link!.sharedMood}` : ''}
                 </Text>
               )}
-              {!hasUpdate && <Text style={styles.empty}>No update shared yet — check back later today.</Text>}
+              {!hasUpdate && (
+                <View style={styles.emptyBox}>
+                  <Text style={styles.empty}>{Her} hasn't shared an update yet.</Text>
+                  <Text style={styles.emptyHint}>
+                    Her short daily note appears here once she opens CycleAlign — it updates through the day. Depending
+                    on what she chooses to share, you'll see how she's doing, a tip on how to help, and the days
+                    coming up. Nothing is wrong if it's empty for now.
+                  </Text>
+                </View>
+              )}
             </Animated.View>
 
             {/* Coming up */}
@@ -446,7 +455,9 @@ const styles = StyleSheet.create({
   toughLabel: { fontSize: 12, fontWeight: '800', color: '#B5472A' },
   bubbleText: { fontSize: 15, lineHeight: 22, color: dash.ink },
   logged: { fontSize: 13.5, color: dash.inkSoft },
-  empty: { fontSize: 14, color: dash.inkSoft },
+  empty: { fontSize: 14, color: dash.inkSoft, fontWeight: '700' },
+  emptyBox: { backgroundColor: '#F4F0EA', borderRadius: 12, padding: 12, gap: 4 },
+  emptyHint: { fontSize: 13, color: dash.inkSoft, lineHeight: 19 },
   body: { fontSize: 14.5, color: dash.ink, lineHeight: 21 },
   dayChip: { width: 92, borderRadius: 14, borderWidth: 1, padding: 10, alignItems: 'center', gap: 3, backgroundColor: '#FFFFFF' },
   dayName: { fontSize: 12, color: dash.inkSoft, fontWeight: '600' },

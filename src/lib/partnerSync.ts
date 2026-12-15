@@ -372,7 +372,7 @@ export function inviteMessage(code: string): string {
 ` +
     `1. Install CycleAlign: https://apps.apple.com/app/id6788590698 (iPhone) or https://play.google.com/store/apps/details?id=com.cyclealign.app (Android)
 ` +
-    `2. On the first screen, tap "Join as a partner"
+    `2. Open it and tap "I'm a partner — I have a code" (on the first screen)
 ` +
     `3. Enter my code: ${code}
 

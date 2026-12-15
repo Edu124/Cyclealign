@@ -61,7 +61,7 @@ export default function Circle() {
   const [isAdminServer, setIsAdmin] = useState(false);
   // Developer preview of the admin tools (?talkAdmin=1) — never in a release
   // build, and the server still re-checks admin rights on every action.
-  const { talkAdmin } = useLocalSearchParams<{ talkAdmin?: string }>();
+  const { talkAdmin, tab } = useLocalSearchParams<{ talkAdmin?: string; tab?: string }>();
   const isAdmin = isAdminServer || (__DEV__ && talkAdmin === '1');
   const [talkSettings, setTalkSettings] = useState<TalkSettings>(DEFAULT_TALK_SETTINGS);
   const [newReplies, setNewReplies] = useState<{ postId: string; count: number }[]>([]);
@@ -72,6 +72,10 @@ export default function Circle() {
   const markRepliesSeen = useTalkPrefs((s) => s.markRepliesSeen);
 
   const [activeTab, setActiveTab] = useState<Tab>('community');
+  // Opened from the Partner sharing card / reminder: land on the Partner tab.
+  useEffect(() => {
+    if (tab === 'partner') setActiveTab('partner');
+  }, [tab]);
   const [composerOpen, setComposerOpen] = useState(false);
   const [replyToTopic, setReplyToTopic] = useState(false);
 

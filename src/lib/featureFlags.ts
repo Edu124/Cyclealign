@@ -17,9 +17,11 @@ export interface FeatureFlags {
   ratingPrompt: boolean;
   /** Meta (Facebook) ad measurement events. */
   metaEvents: boolean;
+  /** "New: Partner sharing" card on Today + one reminder notification. */
+  partnerIntro: boolean;
 }
 
-export const DEFAULT_FLAGS: FeatureFlags = { rhythmOnboarding: true, ratingPrompt: true, metaEvents: true };
+export const DEFAULT_FLAGS: FeatureFlags = { rhythmOnboarding: true, ratingPrompt: true, metaEvents: true, partnerIntro: true };
 
 interface State extends FeatureFlags {
   apply: (patch: Partial<FeatureFlags>) => void;

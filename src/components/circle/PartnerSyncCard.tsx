@@ -37,6 +37,8 @@ import { useAppStore } from '@/lib/stores/useAppStore';
 import { usePrediction } from '@/lib/hooks/usePrediction';
 import type { PhaseKey } from '@/types/models';
 import { isAdult, QUICK_REACTIONS, SUGGESTED_MESSAGES } from '@/lib/partner/partnerShared';
+import { markPartnerInvited } from '@/lib/partner/partnerIntro';
+import { PartnerPreviewSheet } from './PartnerPreviewSheet';
 
 function haptic() {
   Haptics.selectionAsync().catch(() => {});
@@ -72,6 +74,11 @@ export function PartnerSyncCard() {
   const [supportMessage, setSupportMessage] = useState('');
   const [supportBusy, setSupportBusy] = useState(false);
   const [justSent, setJustSent] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  // "Support someone" is for when SHE was invited by someone else — tucked
+  // behind a link so nobody types their own code into it.
+  const [supportExpanded, setSupportExpanded] = useState(false);
+  const firstName = myProfile?.name?.trim().split(' ')[0] || 'Priya';
 
   async function refresh() {
     const [inviteResult, partner, unseen, ended] = await Promise.all([
@@ -83,6 +90,7 @@ export function PartnerSyncCard() {
     const recent = ended?.endedAt && Date.now() - new Date(ended.endedAt).getTime() < 14 * 86_400_000;
     setPartnerLeft(recent ? ended : null);
     setMyInvite(inviteResult.link);
+    if (inviteResult.link?.status === 'active') markPartnerInvited();
     setInviteError(inviteResult.link ? null : inviteResult.error ?? 'Could not load your invite.');
     setPartnerLink(partner);
     setPings(unseen);
@@ -101,9 +109,10 @@ export function PartnerSyncCard() {
     if (!myInvite) return;
     haptic();
     try {
-      await Share.share({
+      const res = await Share.share({
         message: inviteMessage(myInvite.inviteCode),
       });
+      if (res.action !== Share.dismissedAction) markPartnerInvited();
     } catch {}
   }
 
@@ -191,6 +200,26 @@ export function PartnerSyncCard() {
         </Animated.View>
       )}
 
+      {/* ── How it works (until she's connected) ── */}
+      {myInvite?.status !== 'active' && !underage && (
+        <Animated.View entering={FadeInDown.duration(400)} style={styles.howCard}>
+          <Text style={styles.howTitle}>How partner sharing works</Text>
+          {[
+            { n: '1', t: 'You share your code', d: 'Tap Share below and send it to your partner on WhatsApp or any app.' },
+            { n: '2', t: 'They install CycleAlign and tap "I\'m a partner"', d: "On the very first screen. They enter your code — they're never asked about periods." },
+            { n: '3', t: 'They get a short daily note', d: 'How you\'re doing and how to help — never your logs. You choose what\'s shared below.' },
+          ].map((step) => (
+            <View key={step.n} style={styles.howRow}>
+              <View style={styles.howNum}><Text style={styles.howNumText}>{step.n}</Text></View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.howStep}>{step.t}</Text>
+                <Text style={styles.howDesc}>{step.d}</Text>
+              </View>
+            </View>
+          ))}
+        </Animated.View>
+      )}
+
       {/* ── Invite your partner (you are the sharer) ── */}
       <Animated.View entering={FadeInDown.delay(40).duration(400)} style={styles.card}>
         <Text style={styles.cardTitle}>Invite your partner</Text>
@@ -270,9 +299,23 @@ export function PartnerSyncCard() {
             </TouchableOpacity>
           </>
         )}
+
+        {!underage && (
+          <TouchableOpacity onPress={() => setPreviewOpen(true)} style={styles.previewBtn} activeOpacity={0.8}>
+            <Text style={styles.previewBtnText}>👀 See what they'll see</Text>
+          </TouchableOpacity>
+        )}
       </Animated.View>
 
       {/* ── Connect to someone else's invite (you are the partner) ── */}
+      {!partnerLink && !supportExpanded ? (
+        <TouchableOpacity onPress={() => setSupportExpanded(true)} style={styles.invitedLink} activeOpacity={0.7}>
+          <Text style={styles.invitedLinkText}>
+            Someone invited <Text style={{ fontStyle: 'italic' }}>you</Text> to support them?{' '}
+            <Text style={styles.invitedLinkBold}>Enter their code</Text>
+          </Text>
+        </TouchableOpacity>
+      ) : (
       <Animated.View entering={FadeInDown.delay(80).duration(400)} style={styles.card}>
         <Text style={styles.cardTitle}>Support someone</Text>
 
@@ -333,7 +376,9 @@ export function PartnerSyncCard() {
           </>
         ) : (
           <>
-            <Text style={styles.cardSub}>Got an invite code from a partner? Enter it here to connect.</Text>
+            <Text style={styles.cardSub}>
+              Only for a code someone ELSE sent you — not your own code above.
+            </Text>
             <View style={styles.codeInputRow}>
               <TextInput
                 style={styles.codeInput}
@@ -357,6 +402,20 @@ export function PartnerSyncCard() {
           </>
         )}
       </Animated.View>
+      )}
+
+      {previewOpen && (
+        <PartnerPreviewSheet
+          visible
+          onClose={() => setPreviewOpen(false)}
+          name={firstName}
+          // Before a code exists: the defaults a new invite starts with.
+          sharePhase={myInvite?.sharePhase ?? true}
+          shareToughDay={myInvite?.shareToughDay ?? true}
+          shareEnergyMood={myInvite?.shareEnergyMood ?? false}
+          adaptive={adaptive}
+        />
+      )}
 
       {supportOpen && (
       <Modal visible animationType="slide" transparent onRequestClose={() => setSupportOpen(false)}>
@@ -418,6 +477,18 @@ function ToggleRow({ label, value, onChange }: { label: string; value: boolean; 
 }
 
 const styles = StyleSheet.create({
+  howCard: { backgroundColor: '#F4F0EA', borderRadius: 20, padding: 16, gap: 12 },
+  howTitle: { fontSize: 15, fontWeight: '800', color: dash.ink },
+  howRow: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
+  howNum: { width: 24, height: 24, borderRadius: 12, backgroundColor: dash.sage, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
+  howNumText: { color: '#fff', fontSize: 12, fontWeight: '800' },
+  howStep: { fontSize: 13.5, fontWeight: '700', color: dash.ink },
+  howDesc: { fontSize: 12.5, color: dash.inkSoft, lineHeight: 18, marginTop: 1 },
+  previewBtn: { borderWidth: 1.5, borderColor: dash.sage, borderRadius: 14, paddingVertical: 10, alignItems: 'center' },
+  previewBtnText: { color: dash.sageDeep, fontWeight: '700', fontSize: 14 },
+  invitedLink: { alignItems: 'center', paddingVertical: 6 },
+  invitedLinkText: { fontSize: 13, color: dash.inkSoft, textAlign: 'center' },
+  invitedLinkBold: { fontWeight: '700', color: dash.sageDeep },
   safetyNote: { fontSize: 12.5, color: dash.inkSoft, lineHeight: 18, backgroundColor: '#F4F0EA', borderRadius: 10, padding: 10 },
   loadingWrap: { paddingVertical: 40, alignItems: 'center' },
   card: {

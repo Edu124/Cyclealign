@@ -46,11 +46,17 @@ export default function Welcome() {
           variant="secondary"
           onPress={() => router.push('/auth/sign-in')}
         />
-        {/* Flo-style partner path: no cycle questions, just her invite code. */}
-        <Pressable onPress={() => router.push('/partner/join')} hitSlop={10} style={styles.partnerLink} accessibilityRole="button">
-          <Text style={styles.partnerText}>
-            Got an invite code? <Text style={styles.partnerBold}>Join as a partner</Text>
-          </Text>
+        {/* Flo-style partner path: no cycle questions, just her invite code.
+            A real button (not small text) so partners don't tap "Get started"
+            and land in the period questions. */}
+        <Pressable
+          onPress={() => router.push('/partner/join')}
+          style={({ pressed }) => [styles.partnerBtn, pressed && { opacity: 0.8 }]}
+          accessibilityRole="button"
+          accessibilityLabel="I'm a partner, I have a code. Join as a partner"
+        >
+          <Text style={styles.partnerBtnText}>💛 I'm a partner — I have a code</Text>
+          <Text style={styles.partnerBtnSub}>Join as a partner · no period questions</Text>
         </Pressable>
       </Animated.View>
     </Screen>
@@ -78,7 +84,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
   },
   cta: { gap: spacing.md },
-  partnerLink: { alignItems: 'center', paddingVertical: 6 },
-  partnerText: { fontSize: 14, color: palette.inkSoft },
-  partnerBold: { fontWeight: '700', color: palette.lavenderDeep },
+  partnerBtn: {
+    alignItems: 'center', paddingVertical: 10, borderRadius: 16,
+    borderWidth: 1.5, borderStyle: 'dashed', borderColor: palette.lavenderDeep,
+  },
+  partnerBtnText: { fontSize: 15, fontWeight: '700', color: palette.lavenderDeep },
+  partnerBtnSub: { fontSize: 12, color: palette.inkSoft, marginTop: 2 },
 });

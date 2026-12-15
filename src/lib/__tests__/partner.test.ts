@@ -103,7 +103,7 @@ describe('partner sign-up helpers', () => {
 
   it('invite text explains how to join and never mentions health details', () => {
     const msg = inviteMessage('ABC234');
-    expect(msg).toContain('Join as a partner');
+    expect(msg).toContain("I'm a partner");
     expect(msg).toContain('ABC234');
     expect(msg).toContain('id6788590698');
     expect(msg).toContain('com.cyclealign.app');

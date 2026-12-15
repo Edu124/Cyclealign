@@ -157,6 +157,11 @@ export function useNotificationListeners() {
       if (handled.current.has(id + r.notification.date)) return;
       handled.current.add(id + r.notification.date);
       const data = (r.notification.request.content.data ?? {}) as Record<string, unknown>;
+      if (data.partnerIntro === 1) {
+        // Partner sharing reminder → Circle → Partner (signed-in only).
+        if (useAppStore.getState().profile) router.push('/(tabs)/circle?tab=partner' as never);
+        return;
+      }
       if (data.cyclealign !== 1) return;
       handleTap(data);
     };
