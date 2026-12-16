@@ -13,6 +13,7 @@ interface TalkPrefsState {
   /** Poll votes cast from this device (topicId → option), so a retry never double-submits. */
   votes: Record<string, number>;
   recordVote: (topicId: string, option: number) => void;
+  forgetVote: (topicId: string) => void;
   /** Last day a topic view was logged, to count each view once a day. */
   viewedOn: Record<string, string>;
   recordView: (topicId: string, dateISO: string) => void;
@@ -39,6 +40,11 @@ export const useTalkPrefs = create<TalkPrefsState>()(
       setAnonExplained: () => set({ anonExplained: true }),
       votes: {},
       recordVote: (topicId, option) => set((s) => ({ votes: { ...s.votes, [topicId]: option } })),
+      forgetVote: (topicId) =>
+        set((s) => {
+          const { [topicId]: _gone, ...rest } = s.votes;
+          return { votes: rest };
+        }),
       viewedOn: {},
       recordView: (topicId, dateISO) => set((s) => ({ viewedOn: { ...s.viewedOn, [topicId]: dateISO } })),
       repliesSeenAt: null,

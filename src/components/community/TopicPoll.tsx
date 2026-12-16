@@ -14,13 +14,16 @@ interface Props {
 }
 
 /**
- * Single-select quick poll. One vote per account (the database enforces it; a
- * double tap or retry is treated as the same vote). Totals appear only after
- * she has voted, and never show who voted for what.
+ * Single-select quick poll. One vote per account (the database enforces it);
+ * she can tap another option to change it. Totals appear only after she has
+ * voted, and never show who voted for what. If saving fails the poll unlocks
+ * again with a short message — it never shows a vote that wasn't counted.
  */
 export function TopicPoll({ topicId, options, onTellMore, preview = false }: Props) {
   const localVote = useTalkPrefs((s) => s.votes[topicId]);
   const recordVote = useTalkPrefs((s) => s.recordVote);
+  const forgetVote = useTalkPrefs((s) => s.forgetVote);
+  const [error, setError] = useState<string | null>(null);
   const [myVote, setMyVote] = useState<number | null>(localVote ?? null);
   const [results, setResults] = useState<number[] | null>(null);
   const sending = useRef(false);
@@ -29,8 +32,15 @@ export function TopicPoll({ topicId, options, onTellMore, preview = false }: Pro
     if (preview) return;
     let alive = true;
     (async () => {
-      const vote = localVote ?? (await fetchMyVote(topicId));
+      // The server is the truth: an earlier vote that never saved (offline,
+      // old app bug) must not leave the poll locked on this phone.
+      const server = await fetchMyVote(topicId);
       if (!alive) return;
+      if (server === null && localVote !== undefined) {
+        forgetVote(topicId);
+        setMyVote(null);
+      }
+      const vote = server;
       if (vote !== null && vote !== undefined) {
         setMyVote(vote);
         const r = await fetchPollResults(topicId, options.length);
@@ -41,14 +51,25 @@ export function TopicPoll({ topicId, options, onTellMore, preview = false }: Pro
   }, [topicId]);
 
   async function vote(index: number) {
-    if (preview || myVote !== null || sending.current) return;
+    if (preview || sending.current || index === myVote) return;
     sending.current = true;
+    const previous = myVote;
+    setError(null);
     setMyVote(index);
-    recordVote(topicId, index);
-    const ok = await castPollVote(topicId, index);
-    if (ok) {
-      trackTalkEvent('poll_vote', topicId);
+    const result = await castPollVote(topicId, index, previous !== null);
+    if (result === 'ok') {
+      recordVote(topicId, index);
+      if (previous === null) trackTalkEvent('poll_vote', topicId);
       setResults(await fetchPollResults(topicId, options.length));
+    } else {
+      // Not saved: put things back exactly as they were.
+      setMyVote(previous);
+      if (previous === null) forgetVote(topicId);
+      setError(
+        result === 'change_unavailable'
+          ? 'Changing a vote isn’t available yet — your first vote is counted.'
+          : 'Your vote didn’t go through. Check your connection and tap again.',
+      );
     }
     sending.current = false;
   }
@@ -65,13 +86,18 @@ export function TopicPoll({ topicId, options, onTellMore, preview = false }: Pro
           <Pressable
             key={i}
             onPress={() => vote(i)}
-            disabled={myVote !== null}
+            disabled={preview}
             style={[styles.option, chosen && styles.optionChosen]}
             accessibilityRole="radio"
-            accessibilityState={{ checked: chosen, disabled: myVote !== null }}
+            accessibilityState={{ checked: chosen }}
             accessibilityLabel={myVote !== null && results ? `${opt}, ${pct} percent` : opt}
           >
-            {myVote !== null && results ? <View style={[styles.bar, { width: `${pct}%` }]} /> : null}
+            {myVote !== null && results ? (
+              // Full-width track with no padding, so 100% really fills the row.
+              <View style={styles.track} pointerEvents="none">
+                <View style={[styles.bar, { width: `${pct}%` }]} />
+              </View>
+            ) : null}
             <Text style={[styles.optionText, chosen && styles.optionTextChosen]}>
               {chosen ? '✓ ' : ''}{opt}
             </Text>
@@ -79,10 +105,13 @@ export function TopicPoll({ topicId, options, onTellMore, preview = false }: Pro
           </Pressable>
         );
       })}
+      {error && <Text style={styles.error}>{error}</Text>}
       {myVote !== null && (
         <View style={styles.footer}>
           <Text style={styles.note}>
-            {results ? `${total} ${total === 1 ? 'vote' : 'votes'} · only totals are shown` : 'Thanks — your vote is in.'}
+            {results
+              ? `${total} ${total === 1 ? 'vote' : 'votes'} · only totals are shown · tap another option to change your vote`
+              : 'Thanks — your vote is in.'}
           </Text>
           {onTellMore && (
             <Pressable onPress={onTellMore} hitSlop={8} accessibilityRole="button">
@@ -109,7 +138,9 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   optionChosen: { borderColor: dash.sageDeep },
-  bar: { ...StyleSheet.absoluteFillObject, right: undefined, backgroundColor: '#DCE8D0' },
+  track: { ...StyleSheet.absoluteFillObject },
+  bar: { height: '100%', backgroundColor: '#DCE8D0' },
+  error: { fontSize: 12.5, color: '#B4532A', fontWeight: '600' },
   optionText: { flex: 1, fontSize: 14, color: dash.ink, fontWeight: '600' },
   optionTextChosen: { color: dash.sageDeep, fontWeight: '800' },
   pct: { fontSize: 13, fontWeight: '800', color: dash.sageDeep },

@@ -84,15 +84,27 @@ export async function fetchMyVote(topicId: string): Promise<number | null> {
   return data ? (data.option_index as number) : null;
 }
 
-/** One vote per account: a repeat (double tap, retry) is accepted as the same vote. */
-export async function castPollVote(topicId: string, optionIndex: number): Promise<boolean> {
-  if (!isSupabaseConfigured || !isUuid(topicId)) return false;
+export type VoteResult = 'ok' | 'failed' | 'change_unavailable';
+
+/**
+ * Cast or CHANGE her vote (still one per account). Uses cast_poll_vote
+ * (migration 0022). Until that migration is run, a first vote still works
+ * through a plain insert; changing an existing vote reports
+ * 'change_unavailable' instead of pretending it worked.
+ */
+export async function castPollVote(topicId: string, optionIndex: number, changing = false): Promise<VoteResult> {
+  if (!isSupabaseConfigured || !isUuid(topicId)) return 'failed';
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return false;
+  if (!user) return 'failed';
+  const rpc = await supabase.rpc('cast_poll_vote', { p_topic: topicId, p_option: optionIndex });
+  if (!rpc.error) return 'ok';
+  const missing = rpc.error.code === 'PGRST202' || rpc.error.code === '42883';
+  if (!missing) return 'failed';
+  if (changing) return 'change_unavailable';
   const { error } = await supabase
     .from('topic_poll_votes')
     .insert({ topic_id: topicId, user_id: user.id, option_index: optionIndex });
-  return !error || error.code === '23505';
+  return !error || error.code === '23505' ? 'ok' : 'failed';
 }
 
 /** Aggregate counts per option — the server only returns them once she has voted. */
