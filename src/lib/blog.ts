@@ -396,11 +396,11 @@ What the Research Actually Shows
 
 A growing body of research in hormonal neuroscience reveals what women have known intuitively for decades: their brains work differently depending on where they are in their menstrual cycle.
 
-During the follicular phase (days 1-14), rising estrogen enhances verbal communication, creative thinking, and collaborative problem-solving.
+During the follicular phase (days 1-13 of a 28-day cycle), rising estrogen enhances verbal communication, creative thinking, and collaborative problem-solving.
 
-During ovulation (around day 14), a surge in LH and peak estrogen sharpens confidence, charisma, and high-stakes decision-making.
+During ovulation (around days 14-16), a surge in LH and peak estrogen sharpens confidence, charisma, and high-stakes decision-making.
 
-During the luteal phase (days 15-28), progesterone elevates detail-orientation, analytical depth, and risk assessment - ideal for editing, strategising, and financial review.
+During the luteal phase (days 17-28), progesterone elevates detail-orientation, analytical depth, and risk assessment - ideal for editing, strategising, and financial review.
 
 During menstruation (days 1-5), hormonal withdrawal creates an inward pull - a neurological state suited for reflection, visioning, and strategic planning.
 

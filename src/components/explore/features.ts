@@ -44,7 +44,7 @@ export const FEATURE_ORBS: FeatureOrb[] = [
     title: 'Your fertile window',
     body: 'We estimate the days around ovulation when conception is most likely — useful whether you are planning or simply staying informed.',
     points: [
-      'Ovulation is ~14 days before your next period',
+      'Ovulation is about 13 days before your next period',
       'The fertile window spans ~6 days',
       'Estimates sharpen as you log more cycles',
     ],

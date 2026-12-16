@@ -1,5 +1,5 @@
 import { Prediction, PhaseKey } from '@/types/models';
-import { getPhases } from '@/lib/prediction/phases';
+import { getPhases, isLateLuteal } from '@/lib/prediction/phases';
 import { daysBetween, fromISODate } from '@/lib/dates';
 import type { IconName } from '@/components/dashboard/Icon';
 
@@ -91,8 +91,7 @@ export function capacityPhaseFromDay(
       if (ph.key === 'menstrual') return 'menstrual';
       if (ph.key === 'follicular') return 'follicular';
       if (ph.key === 'ovulation') return 'ovulatory';
-      const mid = (ph.range[0] + ph.range[1]) / 2;
-      return dayOfCycle <= mid ? 'luteal_early' : 'luteal_late';
+      return isLateLuteal(dayOfCycle, ph.range[0], cycleLength) ? 'luteal_late' : 'luteal_early';
     }
   }
   return 'luteal_late';

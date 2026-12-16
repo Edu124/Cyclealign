@@ -216,7 +216,9 @@ export function capacityPhaseForDate(input: {
     dayOfCycle = (((e % cycleLength) + cycleLength) % cycleLength) + 1;
   }
 
-  const ovulationDay = Math.max(periodLength + 2, cycleLength - 14);
+  // Same boundaries as the app (src/lib/prediction/phases.ts, client phase doc):
+  // ovulation 13 days before the next period, late luteal = last 7 days.
+  const ovulationDay = Math.max(periodLength + 2, cycleLength - 13);
   const ovStart = Math.max(periodLength + 1, ovulationDay - 1);
   const ovEnd = Math.min(cycleLength - 1, ovulationDay + 1);
 
@@ -224,8 +226,11 @@ export function capacityPhaseForDate(input: {
   if (dayOfCycle <= ovStart - 1) return 'follicular';
   if (dayOfCycle <= ovEnd) return 'ovulatory';
   const lutealStart = ovEnd + 1;
-  const mid = (lutealStart + cycleLength) / 2;
-  return dayOfCycle <= mid ? 'luteal_early' : 'luteal_late';
+  const late =
+    cycleLength - lutealStart + 1 >= 10
+      ? dayOfCycle > cycleLength - 7
+      : dayOfCycle > (lutealStart + cycleLength) / 2;
+  return late ? 'luteal_late' : 'luteal_early';
 }
 
 export const CAPACITY_TO_PHASE_KEY: Record<CapacityPhase, PhaseKey> = {

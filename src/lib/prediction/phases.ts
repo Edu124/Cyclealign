@@ -8,22 +8,38 @@ export const PHASE_ORDER: PhaseKey[] = [
 ];
 
 /**
- * Compute the four phase boundaries for a given cycle.
- *
- * The luteal phase is the most biologically stable (~14 days), so we anchor
- * ovulation at `cycleLength - 14` and derive the others from there. This keeps
- * predictions sensible for both short and long cycles.
- *
+ * Phase boundaries follow the client's original phase document (28-day cycle:
+ * Menstrual 1–P, Follicular P+1–13, Ovulatory 14–16, early Luteal 17–21,
+ * late Luteal 22–28), counted back from the next period so they scale to any
+ * cycle length:
+ *  - ovulation day = 13 days before the next period (day 15 of 28), window
+ *    one day either side (14–16). Real-world data (Bull et al. 2019, 600k
+ *    cycles) puts the average luteal phase at ~12–13 days, so this fits.
+ *  - late Luteal = the last 7 days (the usual pre-period window).
  * Day ranges are 1-based and inclusive.
  */
+export const DAYS_OVULATION_BEFORE_PERIOD = 13;
+export const LATE_LUTEAL_DAYS = 7;
+
 /**
- * Estimated ovulation day (1-based): 14 days before the next period, i.e. day
- * cycleLength − 14 (day 14 of a 28-day cycle), never inside the period. The
- * engine's ovulation date and fertile window use this same day.
+ * Estimated ovulation day (1-based): day cycleLength − 13 (day 15 of a 28-day
+ * cycle), never inside the period. The engine's ovulation date and fertile
+ * window use this same day. Keep in sync with supabase/functions/_shared/partnerDigest.ts.
  */
 export function ovulationDayFor(cycleLength: number, periodLength: number): number {
   const clampedPeriod = Math.max(1, Math.min(Math.round(periodLength) || 5, 15));
-  return Math.max(clampedPeriod + 2, cycleLength - 14);
+  return Math.max(clampedPeriod + 2, cycleLength - DAYS_OVULATION_BEFORE_PERIOD);
+}
+
+/**
+ * Is this luteal day in the LATE part? The last 7 days of the cycle; if a very
+ * short cycle leaves a luteal phase under 10 days, split it in half instead
+ * so there is still an early part.
+ */
+export function isLateLuteal(dayOfCycle: number, lutealStart: number, cycleLength: number): boolean {
+  const len = cycleLength - lutealStart + 1;
+  if (len >= 10) return dayOfCycle > cycleLength - LATE_LUTEAL_DAYS;
+  return dayOfCycle > (lutealStart + cycleLength) / 2;
 }
 
 export function getPhases(

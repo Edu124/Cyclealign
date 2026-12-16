@@ -186,7 +186,7 @@ export class LocalStatisticalEngine implements PredictionEngine {
       fromISODate(nextPeriodStart),
     );
 
-    // Ovulation ~14 days before the next period — the same day the phase
+    // Ovulation 13 days before the next period (client phase doc) — the same day the phase
     // engine centres the Ovulatory phase on.
     const ovulationDate = addDaysISO(cycleStart, ovulationDayFor(cycleLength, periodLength) - 1);
     // Fertile window: 5 days before ovulation through 1 day after.
