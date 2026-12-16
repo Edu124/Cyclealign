@@ -195,11 +195,15 @@ export default function Profile() {
             <View style={styles.phaseRow}>
               <View style={[styles.phaseDot, { backgroundColor: phaseColor }]} />
               <Text style={styles.phaseText}>
-                {PHASE_EMOJI[phase]} {PHASE_LABELS[phase]} phase — Day {prediction.dayOfCycle} of {prediction.cycleLength}
+                {prediction.estimateStale
+                  ? `Day ${prediction.actualDay} since your last logged period`
+                  : `${PHASE_EMOJI[phase]} ${PHASE_LABELS[phase]} phase — Day ${prediction.actualDay ?? prediction.dayOfCycle}${(prediction.actualDay ?? 0) > prediction.cycleLength ? '' : ` of ${prediction.cycleLength}`}`}
               </Text>
             </View>
             <Text style={styles.nextPeriod}>
-              {(prediction.daysLate ?? 0) > 0
+              {prediction.estimateStale
+                ? 'Your last period date may be out of date — update it on Home (✎)'
+                : (prediction.daysLate ?? 0) > 0
                 ? `Period is ${prediction.daysLate} day${prediction.daysLate === 1 ? '' : 's'} late — log it when it starts`
                 : `Next period in ${prediction.daysUntilNextPeriod > 0 ? `${prediction.daysUntilNextPeriod} days` : 'approx. today'}`}
             </Text>

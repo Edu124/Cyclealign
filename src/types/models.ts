@@ -75,6 +75,19 @@ export interface Prediction {
    * cycle — the app never pretends a new period has started.
    */
   daysLate?: number;
+  /**
+   * The real day count since her last logged period started (day 1 = that
+   * day), never capped or rolled forward. This is what screens show as
+   * "Day N", so changing her period date always changes it. dayOfCycle stays
+   * the in-cycle position used for phase maths, rings and graphs.
+   */
+  actualDay?: number;
+  /**
+   * More than LATE_GRACE_DAYS past the expected period with nothing logged:
+   * phase and future dates are a rolled-forward guess, so screens ask her to
+   * update her period date and soften phase advice.
+   */
+  estimateStale?: boolean;
   /** Her recent completed cycles (2+), kept as a range — the estimate is never a guarantee. */
   cycleRange?: { min: number; max: number; typical: number; count: number };
 }

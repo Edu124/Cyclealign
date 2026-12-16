@@ -6,6 +6,7 @@ import { TabScreen } from '@/components/ui';
 import { DashboardHeader } from '@/components/dashboard/DashboardHeader';
 import { EnergyHeroCard } from '@/components/dashboard/EnergyHeroCard';
 import { CycleOverviewCard } from '@/components/dashboard/CycleOverviewCard';
+import { cycleStatus } from '@/lib/prediction/status';
 import { TodayFocusCard } from '@/components/dashboard/TodayFocusCard';
 import { TodayTasksCard } from '@/components/dashboard/TodayTasksCard';
 import { QuickLogCard } from '@/components/dashboard/QuickLogCard';
@@ -178,6 +179,8 @@ export default function Today() {
   const capPhase = capacityPhaseFor(prediction);
   const capacity = CAPACITY[capPhase];
 
+  const status = cycleStatus(prediction);
+
   return (
     <>
       <TabScreen gradient={[dash.bg, dash.bg]} contentStyle={styles.content}>
@@ -191,7 +194,9 @@ export default function Today() {
         <Animated.View entering={FadeInDown.delay(80).duration(450)}>
           <EnergyHeroCard
             phase={prediction.currentPhase}
-            dayOfCycle={prediction.dayOfCycle}
+            dayOfCycle={status.day}
+            statusNote={status.note}
+            stale={status.kind === 'stale'}
             capacity={capacity}
             hero={HERO_GUIDANCE[capPhase]}
             onEditPress={() => setEditDateOpen(true)}
@@ -262,6 +267,14 @@ export default function Today() {
         <Animated.View entering={FadeInDown.delay(220).duration(450)}>
           <CycleOverviewCard
             dayOfCycle={prediction.dayOfCycle}
+            displayDay={status.day}
+            statusShort={
+              status.kind === 'stale'
+                ? 'Update your period date'
+                : status.kind === 'late'
+                  ? `Period ${prediction.daysLate}d late`
+                  : null
+            }
             cycleLength={prediction.cycleLength}
             phase={prediction.currentPhase}
             onPress={() => router.push('/(tabs)/plan')}

@@ -29,9 +29,27 @@ interface Props {
   lowConfidence?: boolean;
   /** Opens today's check-in (used by the low-confidence card). */
   onCheckInPress?: () => void;
+  /** Late / out-of-date explanation under the day count (from cycleStatus). */
+  statusNote?: string | null;
+  /**
+   * Her period date looks out of date (long overdue): no phase claim at all,
+   * just a clear ask to update it — her check-in leads meanwhile.
+   */
+  stale?: boolean;
 }
 
-export function EnergyHeroCard({ phase, dayOfCycle, capacity, hero, onEditPress, lowConfidence, onCheckInPress }: Props) {
+export function EnergyHeroCard({
+  phase,
+  dayOfCycle,
+  capacity,
+  hero,
+  onEditPress,
+  lowConfidence: lowConfidenceProp,
+  onCheckInPress,
+  statusNote,
+  stale,
+}: Props) {
+  const lowConfidence = lowConfidenceProp || stale;
   const accent = phaseBanner[phase].accent;
   const bg = phaseBanner[phase].bg;
 
@@ -65,7 +83,14 @@ export function EnergyHeroCard({ phase, dayOfCycle, capacity, hero, onEditPress,
             </Pressable>
           )}
         </View>
-        {lowConfidence ? (
+        {statusNote ? (
+          <Pressable onPress={onEditPress} disabled={!onEditPress} hitSlop={6} testID="cycle-status-note">
+            <Text style={[styles.statusNote, { color: accent }]}>{statusNote}</Text>
+          </Pressable>
+        ) : null}
+        {stale ? (
+          <Text style={[styles.phaseSoft, { color: accent }]}>Phase estimate paused</Text>
+        ) : lowConfidence ? (
           <Text style={[styles.phaseSoft, { color: accent }]}>Your personal pattern may suggest the {PHASE_TITLE[phase].toLowerCase()} phase</Text>
         ) : (
           <Text style={[styles.phase, { color: accent }]}>{PHASE_TITLE[phase]} Phase</Text>
@@ -75,10 +100,15 @@ export function EnergyHeroCard({ phase, dayOfCycle, capacity, hero, onEditPress,
       {lowConfidence ? (
         <>
           <View style={styles.divider} />
-          <Text style={styles.softTitle}>Not enough history yet — let's start with your check-in.</Text>
+          <Text style={styles.softTitle}>
+            {stale
+              ? "It's been a while since your last logged period."
+              : "Not enough history yet — let's start with your check-in."}
+          </Text>
           <Text style={styles.softBody}>
-            Your cycle can vary, so today's plan follows how you actually feel. Want to try a short focus session on
-            the one task that matters most, with a break after?
+            {stale
+              ? "Did a period start since then? Update the date with ✎ above and your phases will be right again. Until then, today's plan follows how you actually feel."
+              : 'Your cycle can vary, so today\'s plan follows how you actually feel. Want to try a short focus session on the one task that matters most, with a break after?'}
           </Text>
           {onCheckInPress && (
             <Pressable
@@ -98,7 +128,13 @@ export function EnergyHeroCard({ phase, dayOfCycle, capacity, hero, onEditPress,
       <View style={styles.energyRow}>
         <View style={styles.energyText}>
           <Text style={styles.energyLabel}>Today's Energy</Text>
-          <Text style={[styles.energyValue, { color: accent }]} numberOfLines={1}>
+          <Text
+            // "MEDIUM" at full size was cut to "MEDI…" on smaller iPhones.
+            style={[styles.energyValue, String(capacity).length > 4 && styles.energyValueLong, { color: accent }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.55}
+          >
             {capacity}
           </Text>
           <Text style={styles.energyNote}>{ENERGY_NOTE[capacity]}</Text>
@@ -161,6 +197,7 @@ const styles = StyleSheet.create({
     marginLeft: 2,
   },
   phase: { fontFamily: fonts.headingBold, fontSize: 26 },
+  statusNote: { fontSize: 13, fontWeight: '700', lineHeight: 18 },
   phaseSoft: { fontFamily: fonts.heading, fontSize: 19, lineHeight: 25 },
   softTitle: { fontSize: 16, fontWeight: '700', color: dash.ink, lineHeight: 22 },
   softBody: { fontSize: 14.5, color: dash.ink, lineHeight: 21, marginTop: 6 },
@@ -168,9 +205,10 @@ const styles = StyleSheet.create({
   softCtaText: { fontSize: 14, fontWeight: '700' },
   divider: { height: 1, backgroundColor: 'rgba(46,42,37,0.08)', marginVertical: 16 },
   energyRow: { flexDirection: 'row', alignItems: 'center' },
-  energyText: { flex: 1 },
+  energyText: { flex: 1, minWidth: 0, marginRight: 10 },
   energyLabel: { fontSize: 15, color: dash.inkSoft },
   energyValue: { fontFamily: fonts.headingBold, fontSize: 46, lineHeight: 54 },
+  energyValueLong: { fontSize: 34, lineHeight: 44 },
   energyNote: { fontSize: 15, color: dash.ink },
   ring: {
     width: 116,

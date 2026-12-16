@@ -1,5 +1,6 @@
 import type { CycleLog, Profile } from '@/types/models';
-import { cycleStats } from '@/lib/prediction/engine';
+import { cycleStats, effectiveCycleLength, LATE_GRACE_DAYS } from '@/lib/prediction/engine';
+import { daysBetween, fromISODate, todayISO } from '@/lib/dates';
 import { resolveModeFromAnswers } from '../../../supabase/functions/_shared/partnerDigest';
 import type { AdaptiveMode } from './types';
 
@@ -22,11 +23,20 @@ export type PhaseReliability = 'reliable' | 'partial' | 'none';
 export const VARIABLE_SPREAD_DAYS = 7;
 
 export function phaseReliability(
-  profile: Pick<Profile, 'cycleRegularity' | 'healthContext' | 'cycleLengthPreference'> | null | undefined,
+  profile:
+    | (Pick<Profile, 'cycleRegularity' | 'healthContext' | 'cycleLengthPreference'> & { avgCycleLength?: number })
+    | null
+    | undefined,
   cycleLogs: Pick<CycleLog, 'startDate'>[] = [],
+  now: Date = new Date(),
 ): PhaseReliability {
   if (resolveMode(profile) !== 'regular') return 'none';
   if (profile?.cycleRegularity === 'VARIABLE') return 'partial';
+
+  // Long overdue with nothing logged (more than LATE_GRACE_DAYS past the
+  // expected period): today's phase is only a rolled-forward guess, so no
+  // confident phase claims anywhere until she updates her period date.
+  if (isEstimateStale(profile?.avgCycleLength, cycleLogs, now)) return 'partial';
 
   // Her real history outweighs any assumption: once there are two completed
   // cycles, cycles that differ by a week or more are treated as variable.
@@ -43,4 +53,18 @@ export function phaseReliability(
 /** True when the app may show phase / ovulation language as context at all. */
 export function mayShowPhase(mode: AdaptiveMode): boolean {
   return mode === 'regular';
+}
+
+/** Same rule as the engine's estimateStale, from the raw logs. */
+export function isEstimateStale(
+  avgCycleLength: number | undefined,
+  cycleLogs: Pick<CycleLog, 'startDate'>[],
+  now: Date = new Date(),
+): boolean {
+  const starts = cycleLogs.map((c) => c.startDate).filter(Boolean).sort();
+  const last = starts[starts.length - 1];
+  if (!last || !avgCycleLength) return false;
+  const L = effectiveCycleLength(avgCycleLength, cycleLogs as CycleLog[]);
+  const elapsed = daysBetween(fromISODate(last), fromISODate(todayISO(now)));
+  return elapsed - L > LATE_GRACE_DAYS;
 }

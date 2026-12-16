@@ -125,6 +125,8 @@ export class LocalStatisticalEngine implements PredictionEngine {
     // Roll the "cycle start" forward until it is the cycle that contains today.
     let cycleStart = input.lastPeriodStart;
     let elapsed = daysBetween(fromISODate(cycleStart), fromISODate(today));
+    // Real day count since her last logged period (shown as "Day N").
+    const actualDay = Math.max(1, elapsed + 1);
     // Detect overdue BEFORE rolling: today has passed the expected next period
     // start but the user hasn't logged a new period yet. Per spec: expose this
     // flag so the UI can prompt — never auto-reset the cycle silently.
@@ -180,6 +182,8 @@ export class LocalStatisticalEngine implements PredictionEngine {
       periodWindow,
       isOverdue,
       daysLate: late ? pastDue : 0,
+      actualDay,
+      estimateStale: pastDue > LATE_GRACE_DAYS,
       ...(stats.typical !== null && {
         cycleRange: { min: stats.min!, max: stats.max!, typical: stats.typical, count: stats.lengths.length },
       }),

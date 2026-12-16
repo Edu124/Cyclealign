@@ -41,8 +41,11 @@ export default function Phases() {
       <Animated.View entering={FadeInDown.duration(500)}>
         <Text style={styles.title}>Your phases</Text>
         <Text style={styles.subtitle}>
-          You're on day {prediction.dayOfCycle} of a {prediction.cycleLength}-day
-          cycle.
+          {prediction.estimateStale
+            ? `It's day ${prediction.actualDay} since your last logged period — update your period date for accurate phases.`
+            : (prediction.daysLate ?? 0) > 0
+              ? `You're on day ${prediction.actualDay} — your period is ${prediction.daysLate} day${prediction.daysLate === 1 ? '' : 's'} late (usual cycle ${prediction.cycleLength} days).`
+              : `You're on day ${prediction.dayOfCycle} of a ${prediction.cycleLength}-day cycle.`}
         </Text>
       </Animated.View>
 

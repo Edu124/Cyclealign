@@ -16,10 +16,15 @@ interface Props {
   cycleLength: number;
   phase: PhaseKey;
   onPress?: () => void;
+  /** Real day count since her last period (may pass cycleLength when late). */
+  displayDay?: number;
+  /** Late / out of date: phase line becomes this instead. */
+  statusShort?: string | null;
 }
 
 /** Half-width "Cycle Overview" card with a phase progress bar. */
-export function CycleOverviewCard({ dayOfCycle, cycleLength, phase, onPress }: Props) {
+export function CycleOverviewCard({ dayOfCycle, cycleLength, phase, onPress, displayDay, statusShort }: Props) {
+  const day = displayDay ?? dayOfCycle;
   const progress = Math.max(0, Math.min(1, dayOfCycle / cycleLength));
   const accent = phaseColors[phase].deep;
   return (
@@ -31,10 +36,10 @@ export function CycleOverviewCard({ dayOfCycle, cycleLength, phase, onPress }: P
         </View>
       </View>
       <Text style={styles.dayLine}>
-        <Text style={[styles.dayBig, { color: dash.sageDeep }]}>Day {dayOfCycle}</Text>
-        <Text style={styles.dayOf}> of {cycleLength}</Text>
+        <Text style={[styles.dayBig, { color: dash.sageDeep }]}>Day {day}</Text>
+        <Text style={styles.dayOf}>{day > cycleLength ? ` · usual ${cycleLength}` : ` of ${cycleLength}`}</Text>
       </Text>
-      <Text style={styles.phase}>{PHASE_TITLE[phase]} Phase</Text>
+      <Text style={styles.phase}>{statusShort ?? `${PHASE_TITLE[phase]} Phase`}</Text>
 
       <View style={styles.track}>
         <View style={[styles.fill, { width: `${progress * 100}%`, backgroundColor: accent }]} />

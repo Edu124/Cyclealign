@@ -94,7 +94,10 @@ export function LeadershipStateCard({ onOptimize }: Props) {
         </>
       )}
 
-      {mode === 'regular' && prediction && reliability !== 'none' && (
+      {mode === 'regular' && prediction && prediction.estimateStale && (
+        <Text style={styles.context}>Cycle context paused · update your period date</Text>
+      )}
+      {mode === 'regular' && prediction && !prediction.estimateStale && reliability !== 'none' && (
         <Text style={styles.context}>
           Cycle context · {reliability === 'partial' ? 'roughly ' : ''}
           {PHASE_ESTIMATE[capacityPhaseFor(prediction)]} (estimated)
