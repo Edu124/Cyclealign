@@ -42,8 +42,9 @@ export function periodLengthFromLogs(logs: CycleLog[], fallback: number): number
  * Real marked ranges win; otherwise a stored 1 is treated as broken.
  */
 export function healedPeriodLength(stored: number | null | undefined, logs: CycleLog[]): number {
+  // Only a broken value is touched: a length she set herself (onboarding or
+  // settings) is never re-learned behind her back on app start.
+  if (stored && stored > 1) return stored;
   const fromLogs = periodLengthFromLogs(logs, 0);
-  if (fromLogs > 0) return fromLogs;
-  if (!stored || stored <= 1) return DEFAULT_PERIOD_DAYS;
-  return stored;
+  return fromLogs > 0 ? fromLogs : DEFAULT_PERIOD_DAYS;
 }

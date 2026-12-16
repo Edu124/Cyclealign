@@ -3,7 +3,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CycleLog, PhaseKey, Profile } from '@/types/models';
 import { pushCycleLog, pushProfile, updateCycleLogDate } from '@/lib/sync';
-import { healedPeriodLength } from '@/lib/prediction/periodLength';
+import { healedPeriodLength, periodLengthFromLogs } from '@/lib/prediction/periodLength';
 
 interface AppState {
   profile: Profile | null;
@@ -71,9 +71,15 @@ export const useAppStore = create<AppState>()(
         });
         updateCycleLogDate(oldStartDate, updated).catch(() => {});
 
-        // The period she just marked is real data: predictions use her actual
-        // period length from now on, not only the onboarding estimate.
-        get().healPeriodLength();
+        // The period she just marked (start AND end) is real data: learn her
+        // length from it. A start-only edit leaves her chosen length alone.
+        const profile = get().profile;
+        if (profile && endDate && endDate > startDate) {
+          const length = periodLengthFromLogs(get().cycleLogs, profile.avgPeriodLength);
+          if (length !== profile.avgPeriodLength) get().updateProfile({ avgPeriodLength: length });
+        } else {
+          get().healPeriodLength();
+        }
       },
       healPeriodLength: () => {
         const profile = get().profile;
