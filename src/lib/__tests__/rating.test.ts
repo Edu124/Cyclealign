@@ -72,3 +72,14 @@ describe('reinstall does not restart the wait for an existing account', () => {
     expect(ratingBlockReason(s, { ...ctx, checkIns: 3 })).toBeNull();
   });
 });
+
+describe('2-day rule (client request 17 Dec)', () => {
+  const base = { activeDays: ['2026-11-09', '2026-11-11'], shownCount: 0, lastShownAt: null, rated: false, optedOut: false };
+  it('shows from 2 days after first open, with 2 active days and 2 check-ins', () => {
+    expect(ratingBlockReason({ ...base, firstSeenAt: NOW - 2 * DAY }, { ...ctx, checkIns: 2 })).toBeNull();
+  });
+  it('not before 2 days, and not with a single active day', () => {
+    expect(ratingBlockReason({ ...base, firstSeenAt: NOW - 1 * DAY }, { ...ctx, checkIns: 2 })).toBe('too_new');
+    expect(ratingBlockReason({ ...base, activeDays: ['2026-11-11'], firstSeenAt: NOW - 5 * DAY }, { ...ctx, checkIns: 2 })).toBe('not_enough_active_days');
+  });
+});

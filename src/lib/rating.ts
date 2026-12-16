@@ -22,8 +22,8 @@ export const IOS_APP_ID = '6788590698';
 export const ANDROID_PACKAGE = 'com.cyclealign.app';
 
 export const RATING_RULES = {
-  minDaysSinceFirstOpen: 3,
-  minActiveDays: 3,
+  minDaysSinceFirstOpen: 2,
+  minActiveDays: 2,
   minCheckIns: 2,
   daysBetweenAsks: 30,
   maxAsks: 3,
