@@ -111,6 +111,8 @@ function useCloudHydration() {
         // never send a returning user through onboarding again.
         completeOnboarding();
         cycleLogs.forEach((l) => addCycleLog(l));
+        // Accounts saved by the old edit calendar can hold a 1-day period length.
+        useAppStore.getState().healPeriodLength();
       } else {
         // Cloud is empty (or only holds the signup trigger's bare row). If
         // THIS device has a completed onboarding, upload it now — this heals

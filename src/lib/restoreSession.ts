@@ -52,6 +52,8 @@ export async function restoreFromCloud(): Promise<boolean> {
     accountType: profile.accountType ?? keep?.accountType,
   });
   cycleLogs.forEach((l) => app.addCycleLog(l));
+  // Accounts saved by the old edit calendar can hold a 1-day period length.
+  useAppStore.getState().healPeriodLength();
   app.completeOnboarding();
 
   const setLog = useDailyLog.getState().setLog;

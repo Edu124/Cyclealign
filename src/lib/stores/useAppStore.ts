@@ -3,7 +3,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CycleLog, PhaseKey, Profile } from '@/types/models';
 import { pushCycleLog, pushProfile, updateCycleLogDate } from '@/lib/sync';
-import { periodLengthFromLogs } from '@/lib/prediction/periodLength';
+import { healedPeriodLength } from '@/lib/prediction/periodLength';
 
 interface AppState {
   profile: Profile | null;
@@ -18,7 +18,10 @@ interface AppState {
   updateProfile: (patch: Partial<Profile>) => void;
   addCycleLog: (log: CycleLog) => void;
   /** Corrects the current (most recent) cycle's start/end dates. */
-  editLastPeriodRange: (startDate: string, endDate: string) => void;
+  /** endDate null = she only marked the start day (end not known yet). */
+  editLastPeriodRange: (startDate: string, endDate: string | null) => void;
+  /** Re-derives avgPeriodLength from real marked periods (repairs old 1-day saves). */
+  healPeriodLength: () => void;
   setLastNotifiedPhase: (phase: PhaseKey) => void;
   completeOnboarding: () => void;
   reset: () => void;
@@ -70,11 +73,13 @@ export const useAppStore = create<AppState>()(
 
         // The period she just marked is real data: predictions use her actual
         // period length from now on, not only the onboarding estimate.
+        get().healPeriodLength();
+      },
+      healPeriodLength: () => {
         const profile = get().profile;
-        if (profile) {
-          const length = periodLengthFromLogs(get().cycleLogs, profile.avgPeriodLength);
-          if (length !== profile.avgPeriodLength) get().updateProfile({ avgPeriodLength: length });
-        }
+        if (!profile || profile.accountType === 'partner') return;
+        const length = healedPeriodLength(profile.avgPeriodLength, get().cycleLogs);
+        if (length !== profile.avgPeriodLength) get().updateProfile({ avgPeriodLength: length });
       },
       setLastNotifiedPhase: (phase) => set({ lastNotifiedPhase: phase }),
       completeOnboarding: () => set({ onboardingComplete: true }),
@@ -93,6 +98,7 @@ export const useAppStore = create<AppState>()(
       }),
       onRehydrateStorage: () => (state) => {
         state?.setHydrated();
+        state?.healPeriodLength();
       },
     },
   ),

@@ -21,6 +21,7 @@ describe('periodLengthFromLogs', () => {
   it('stays within the 1–15 day entry range', () => {
     expect(periodLengthFromLogs([log('2026-10-01', '2026-10-14')], 5)).toBe(14);
     expect(periodLengthFromLogs([log('2026-10-01', '2026-10-20')], 5)).toBe(15);
-    expect(periodLengthFromLogs([log('2026-10-01', '2026-10-01')], 5)).toBe(1);
+    // start == end means only the start day was tapped: not learned (was the 1-day bug).
+    expect(periodLengthFromLogs([log('2026-10-01', '2026-10-01')], 5)).toBe(5);
   });
 });

@@ -12,7 +12,7 @@ interface Props {
   currentStartDate: string;
   currentEndDate: string | null;
   onClose: () => void;
-  onSave: (startDate: string, endDate: string) => void;
+  onSave: (startDate: string, endDate: string | null) => void;
 }
 
 /**
@@ -68,7 +68,8 @@ export function EditPeriodDatesModal({
 
   function handleSave() {
     if (!rangeStart) return;
-    onSave(rangeStart, rangeEnd ?? rangeStart);
+    // Only the start tapped = end not marked yet (NOT a 1-day period).
+    onSave(rangeStart, rangeEnd && rangeEnd > rangeStart ? rangeEnd : null);
     onClose();
   }
 
