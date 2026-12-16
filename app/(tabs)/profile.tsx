@@ -17,7 +17,7 @@ import { PREMIUM_PURCHASES_ENABLED } from '@/lib/stores/useSubscription';
 import { deleteAccountData, pushProfile } from '@/lib/sync';
 import { signOut } from '@/lib/auth';
 import { useNotificationPrefs } from '@/lib/stores/useNotificationPrefs';
-import { cancelAllNotifications, recordEvents, requestPushPermission } from '@/lib/notify/service';
+import { cancelAllNotifications, enablePushOrOpenSettings, recordEvents } from '@/lib/notify/service';
 import { isCurrentUserAdmin } from '@/lib/expertRequests';
 import { resetAccountScopedData } from '@/lib/accountReset';
 import { openStoreReview, storeName } from '@/lib/rating';
@@ -62,9 +62,9 @@ export default function Profile() {
   const notificationsEnabled = useNotificationPrefs((s) => s.enabled === true);
   const setNotificationPrefs = useNotificationPrefs((s) => s.set);
   function toggleNotifications(v: boolean) {
-    setNotificationPrefs({ enabled: v });
+    setNotificationPrefs({ enabled: v, chosen: true });
     recordEvents([{ at: Date.now(), status: v ? 'opt_in' : 'opt_out', type: 'daily_guidance' }]);
-    if (v) requestPushPermission();
+    if (v) enablePushOrOpenSettings();
     else cancelAllNotifications();
   }
 

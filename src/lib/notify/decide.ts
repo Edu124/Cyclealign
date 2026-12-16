@@ -1,4 +1,4 @@
-import type { CycleLog, DailyLog, PhaseKey, Prediction } from '@/types/models';
+import type { CycleLog, DailyLog, PhaseKey, Prediction, RhythmPreference } from '@/types/models';
 import type { AdaptiveMode } from '@/lib/adaptive/types';
 import type { PhaseReliability } from '@/lib/adaptive/mode';
 import { predictionEngine } from '@/lib/prediction/engine';
@@ -38,6 +38,7 @@ export interface CycleInput {
   avgCycleLength: number;
   avgPeriodLength: number;
   history: CycleLog[];
+  cycleLengthPreference?: RhythmPreference | null;
 }
 
 /** A message that has already gone out (its time has passed). */
@@ -112,6 +113,7 @@ function predictOn(cycle: CycleInput, dateISO: string): Prediction | null {
     avgCycleLength: cycle.avgCycleLength,
     avgPeriodLength: cycle.avgPeriodLength,
     history: cycle.history,
+    cycleLengthPreference: cycle.cycleLengthPreference,
     now: fromISODate(dateISO),
   });
 }

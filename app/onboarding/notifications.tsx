@@ -16,14 +16,14 @@ export default function NotificationsStep() {
   async function handleEnable() {
     await requestPushPermission();
     set({ notificationEnabled: true });
-    setPrefs({ enabled: true });
+    setPrefs({ enabled: true, chosen: true });
     recordEvents([{ at: Date.now(), status: 'opt_in', type: 'daily_guidance', detail: 'onboarding' }]);
     router.push('/onboarding/account');
   }
 
   function handleSkip() {
     set({ notificationEnabled: false });
-    setPrefs({ enabled: false });
+    setPrefs({ enabled: false, chosen: true });
     router.push('/onboarding/account');
   }
 

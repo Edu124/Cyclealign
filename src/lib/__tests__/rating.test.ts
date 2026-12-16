@@ -22,7 +22,6 @@ const ctx: RatingContext = {
   signedInAndOnboarded: true,
   checkIns: 5,
   otherPromptRecently: false,
-  quietHours: false,
 };
 
 describe('rating prompt eligibility', () => {
@@ -50,9 +49,8 @@ describe('rating prompt eligibility', () => {
     expect(ratingBlockReason({ ...engaged, shownCount: 1, lastShownAt: NOW - 31 * DAY }, ctx)).toBeNull();
   });
 
-  it('never stacks on another pop-up, during quiet hours, or when switched off', () => {
+  it('never stacks on another pop-up, or when switched off (evenings are fine: it is in-app)', () => {
     expect(ratingBlockReason(engaged, { ...ctx, otherPromptRecently: true })).toBe('other_prompt');
-    expect(ratingBlockReason(engaged, { ...ctx, quietHours: true })).toBe('quiet_hours');
     expect(ratingBlockReason(engaged, { ...ctx, enabled: false })).toBe('switched_off');
   });
 
@@ -61,5 +59,16 @@ describe('rating prompt eligibility', () => {
     expect(storeName('android')).toBe('Google Play');
     expect(storeReviewUrls('ios')[0]).toContain('id6788590698?action=write-review');
     expect(storeReviewUrls('android')[1]).toBe('https://play.google.com/store/apps/details?id=com.cyclealign.app');
+  });
+});
+
+import { withAccountHistory } from '@/lib/rating';
+describe('reinstall does not restart the wait for an existing account', () => {
+  it('counts from account creation and from her check-in days', () => {
+    const fresh = { firstSeenAt: NOW, activeDays: ['2026-12-17'], shownCount: 0, lastShownAt: null, rated: false, optedOut: false };
+    const s = withAccountHistory(fresh, new Date(NOW - 40 * DAY).toISOString(), ['2026-12-10', '2026-12-12', '2026-12-14']);
+    expect(s.firstSeenAt).toBe(NOW - 40 * DAY);
+    expect(s.activeDays.length).toBe(4);
+    expect(ratingBlockReason(s, { ...ctx, checkIns: 3 })).toBeNull();
   });
 });

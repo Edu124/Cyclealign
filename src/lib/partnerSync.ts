@@ -280,6 +280,7 @@ export async function publishDigestedStatus(link: PartnerLink, prediction: Predi
         avgPeriodLength: profile.avgPeriodLength,
         periodStarts: starts,
         todayISO: today,
+        cycleLengthPreference: profile.cycleLengthPreference,
       });
     }
   }

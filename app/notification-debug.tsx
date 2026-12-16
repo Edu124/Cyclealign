@@ -7,10 +7,10 @@ import { currentLibrary } from '@/lib/notify/service';
 import { resyncNotifications } from '@/lib/notify/useNotifications';
 import { palette } from '@/theme';
 import { Platform } from 'react-native';
-import { useRatingPrompt, ratingBlockReason } from '@/lib/rating';
+import { useRatingPrompt, ratingBlockReason, withAccountHistory } from '@/lib/rating';
 import { useFeatureFlags } from '@/lib/featureFlags';
 import { useDailyLog } from '@/lib/stores/useDailyLog';
-import { isQuietNow } from '@/lib/notify/decide';
+import { useAppStore } from '@/lib/stores/useAppStore';
 
 function stamp(ms: number | null | undefined): string {
   if (!ms) return '—';
@@ -31,15 +31,16 @@ export default function NotificationDebug() {
   const lib = currentLibrary();
   const rating = useRatingPrompt();
   const flags = useFeatureFlags();
-  const checkIns = Object.keys(useDailyLog((s) => s.logs)).length;
-  const ratingReason = ratingBlockReason(rating, {
+  const logDays = Object.keys(useDailyLog((s) => s.logs));
+  const checkIns = logDays.length;
+  const createdAt = useAppStore((s) => s.profile?.createdAt);
+  const ratingReason = ratingBlockReason(withAccountHistory(rating, createdAt, logDays), {
     now: Date.now(),
     platform: Platform.OS,
     enabled: flags.ratingPrompt,
     signedInAndOnboarded: true,
     checkIns,
     otherPromptRecently: false,
-    quietHours: isQuietNow(new Date(), lib.config),
   });
 
   return (

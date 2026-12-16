@@ -5,11 +5,10 @@ import { useAppStore } from '@/lib/stores/useAppStore';
 import { useDailyLog } from '@/lib/stores/useDailyLog';
 import { useNotificationLedger } from '@/lib/stores/useNotificationLedger';
 import { useFeatureFlags } from '@/lib/featureFlags';
-import { isQuietNow } from '@/lib/notify/decide';
 import { pickPopupItem } from '@/lib/notify/popup';
 import { currentLibrary, recordEvents } from '@/lib/notify/service';
-import { usePrediction } from '@/lib/hooks/usePrediction';
-import { openStoreReview, ratingBlockReason, storeName, useRatingPrompt } from '@/lib/rating';
+import { usePromptCoordinator } from '@/lib/stores/usePromptCoordinator';
+import { openStoreReview, ratingBlockReason, storeName, useRatingPrompt, withAccountHistory } from '@/lib/rating';
 import { todayISO } from '@/lib/dates';
 import { dash } from '@/theme';
 import { fonts } from '@/theme/fonts';
@@ -25,7 +24,6 @@ export function RatingPromptHost() {
   const enabled = useFeatureFlags((s) => s.ratingPrompt);
   const profile = useAppStore((s) => s.profile);
   const onboarded = useAppStore((s) => s.onboardingComplete);
-  const prediction = usePrediction();
   const [visible, setVisible] = useState(false);
   const anim = useSharedValue(0);
   const backdropStyle = useAnimatedStyle(() => ({ opacity: anim.value }));
@@ -67,15 +65,18 @@ export function RatingPromptHost() {
         recentPopup ||
         !!pickPopupItem(ledger.items, new Date(n), ledger.lastTapAt, cfg) ||
         (!!ledger.lastTapAt && n - ledger.lastTapAt < RECENT_MS) ||
-        !!prediction?.isOverdue;
-      const reason = ratingBlockReason(useRatingPrompt.getState(), {
+        usePromptCoordinator.getState().periodPromptOpen;
+      const logs = useDailyLog.getState().logs;
+      const state = withAccountHistory(useRatingPrompt.getState(), useAppStore.getState().profile?.createdAt, Object.keys(logs));
+      // No quiet-hours rule here: this is a card inside the app she is using
+      // right now, not a notification (the client tested at 10 pm and never saw it).
+      const reason = ratingBlockReason(state, {
         now: n,
         platform: Platform.OS,
         enabled,
         signedInAndOnboarded: !!profile && onboarded,
-        checkIns: Object.keys(useDailyLog.getState().logs).length,
+        checkIns: Object.keys(logs).length,
         otherPromptRecently,
-        quietHours: isQuietNow(new Date(n), cfg),
       });
       if (reason) return;
       setIsPreview(false);

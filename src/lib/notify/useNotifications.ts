@@ -46,6 +46,7 @@ export function readSyncArgs(): SyncArgs | null {
       avgCycleLength: profile.avgCycleLength,
       avgPeriodLength: profile.avgPeriodLength,
       history: app.cycleLogs,
+      cycleLengthPreference: profile.cycleLengthPreference,
     },
     dailyLogs: useDailyLog.getState().logs,
   };

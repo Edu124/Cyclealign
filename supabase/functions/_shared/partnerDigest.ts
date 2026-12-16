@@ -148,8 +148,13 @@ function clampCycle(value: number): number {
   return Math.round(Math.min(MAX_CYCLE, Math.max(MIN_CYCLE, value)));
 }
 
-/** Same rule as the app: median of the latest 6 completed cycles, once there are two. */
-function effectiveCycleLength(avgCycleLength: number, starts: string[]): number {
+/**
+ * Same rule as the app (engine.effectiveCycleLength): her own number when she
+ * knows her cycle; the median of the latest 6 completed cycles (once there are
+ * two) only when she said it varies / she isn't sure.
+ */
+function effectiveCycleLength(avgCycleLength: number, starts: string[], preference?: string | null): number {
+  if (preference !== 'varies' && preference !== 'unsure') return clampCycle(avgCycleLength);
   const sorted = Array.from(new Set(starts.filter(Boolean))).sort();
   const gaps: number[] = [];
   for (let i = 1; i < sorted.length; i++) {
@@ -184,15 +189,18 @@ export function capacityPhaseForDate(input: {
   todayISO: string;
   /** The real "today" when projecting a future date (partner outlook). */
   asOfISO?: string;
+  /** profiles.cycle_length_preference — decides her number vs her history. */
+  cycleLengthPreference?: string | null;
 }): CapacityPhase {
-  const cycleLength = effectiveCycleLength(input.avgCycleLength, input.periodStarts);
+  const cycleLength = effectiveCycleLength(input.avgCycleLength, input.periodStarts, input.cycleLengthPreference);
   const periodLength = Math.max(1, Math.min(Math.round(input.avgPeriodLength) || 5, 15));
 
   const start = isoToDays(input.lastPeriodStart);
   const target = isoToDays(input.todayISO);
   const asOf = isoToDays(input.asOfISO ?? input.todayISO);
   const pastDueNow = asOf - start - cycleLength;
-  const lateNow = pastDueNow > 0 && pastDueNow <= LATE_GRACE_DAYS;
+  // Due today or up to 14 days late: still waiting for this period (app: cycleDayOn).
+  const lateNow = pastDueNow >= 0 && pastDueNow <= LATE_GRACE_DAYS;
 
   let dayOfCycle: number;
   if (target <= asOf) {
@@ -359,6 +367,7 @@ export function partnerOutlook(input: {
   periodStarts: string[];
   todayISO: string;
   days?: number;
+  cycleLengthPreference?: string | null;
 }): OutlookDay[] {
   const out: OutlookDay[] = [];
   for (let i = 1; i <= (input.days ?? 7); i++) {

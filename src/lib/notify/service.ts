@@ -1,4 +1,4 @@
-import { Platform } from 'react-native';
+import { Linking, Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { SchedulableTriggerInputTypes } from 'expo-notifications';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
@@ -102,6 +102,23 @@ export async function requestPushPermission(): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/**
+ * Turning notifications on from any switch or card: asks the OS, and if the
+ * phone already blocks CycleAlign (the OS will not ask again), opens the
+ * phone's settings for the app — otherwise the switch would show "on" while
+ * nothing can ever arrive.
+ */
+export async function enablePushOrOpenSettings(): Promise<boolean> {
+  if (!isSupported) return false;
+  const granted = await requestPushPermission();
+  if (granted) return true;
+  try {
+    const current = await Notifications.getPermissionsAsync();
+    if (!current.granted && !current.canAskAgain) await Linking.openSettings();
+  } catch {}
+  return false;
 }
 
 // ── Event logging ─────────────────────────────────────────────────────────────

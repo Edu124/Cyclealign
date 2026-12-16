@@ -1,4 +1,4 @@
-import { CycleLog, DateRange, Prediction } from '@/types/models';
+import { CycleLog, DateRange, Prediction, RhythmPreference } from '@/types/models';
 import {
   addDaysISO,
   daysBetween,
@@ -14,6 +14,12 @@ export interface PredictInput {
   avgPeriodLength: number;
   /** Optional history of past period starts to refine the cycle estimate. */
   history?: CycleLog[];
+  /**
+   * How she answered "How long is your usual cycle?". 'known' (or absent, for
+   * accounts from before the question) = her number is used. 'varies' /
+   * 'unsure' = her logged history decides once there is enough of it.
+   */
+  cycleLengthPreference?: RhythmPreference | null;
   /** Override "today" — primarily for deterministic tests. */
   now?: Date;
 }
@@ -90,20 +96,44 @@ export function cycleStats(history?: Pick<CycleLog, 'startDate'>[]): CycleStats 
 }
 
 /**
- * Effective cycle length for estimates. With two or more completed cycles we
- * use the MEDIAN of the recent ones (robust to one unusual month) — never a
- * guarantee, and the real lengths stay in history. Otherwise her own answer.
+ * Effective cycle length for estimates.
+ *  - She knows her cycle ('known', or an account from before we asked): HER
+ *    number is used, always. She knows her body better than old logs, which
+ *    can hold test taps, late logging or a cycle that has since changed. The
+ *    app only SUGGESTS her logged length (suggestedCycleLength) in settings.
+ *  - She said it varies / she isn't sure: the MEDIAN of her recent completed
+ *    cycles once there are two (robust to one unusual month), else the
+ *    working default.
  */
 export function effectiveCycleLength(
   avgCycleLength: number,
   history?: CycleLog[],
+  preference?: RhythmPreference | null,
 ): number {
+  if (preference !== 'varies' && preference !== 'unsure') return clampCycle(avgCycleLength);
   // Require at least 3 logged starts (= 2 real gaps) before trusting history.
-  // A single gap between 2 logs is too noisy — e.g. the onboarding date + one
-  // new log gives a gap equal to however long ago onboarding was.
   const stats = cycleStats(history);
   if (stats.typical !== null) return clampCycle(stats.typical);
   return clampCycle(avgCycleLength);
+}
+
+/** Days of difference before settings suggests her logged length instead. */
+export const SUGGEST_DIFF_DAYS = 2;
+
+/**
+ * Her logged typical cycle when it differs from the number she set by at
+ * least SUGGEST_DIFF_DAYS (null otherwise, or without 2 completed cycles).
+ * Shown in settings as "Your logged periods suggest about N days — use N?".
+ */
+export function suggestedCycleLength(
+  avgCycleLength: number,
+  history?: Pick<CycleLog, 'startDate'>[],
+): { days: number; min: number; max: number; count: number } | null {
+  const stats = cycleStats(history);
+  if (stats.typical === null) return null;
+  const typical = clampCycle(stats.typical);
+  if (Math.abs(typical - avgCycleLength) < SUGGEST_DIFF_DAYS) return null;
+  return { days: typical, min: stats.min!, max: stats.max!, count: stats.lengths.length };
 }
 
 /**
@@ -118,6 +148,7 @@ export class LocalStatisticalEngine implements PredictionEngine {
     const cycleLength = effectiveCycleLength(
       input.avgCycleLength,
       input.history,
+      input.cycleLengthPreference,
     );
     const stats = cycleStats(input.history);
     const periodLength = clampPeriod(input.avgPeriodLength);
@@ -201,7 +232,10 @@ export function cycleDayOn(prediction: Prediction, dateISO: string): number {
   const L = prediction.cycleLength;
   const elapsed = daysBetween(fromISODate(prediction.periodWindow.start), fromISODate(dateISO));
   const late = prediction.daysLate ?? 0;
-  if (late > 0 && elapsed >= L) {
+  // Due today (not logged yet) counts like late: today stays the last cycle
+  // day, the new cycle is projected from tomorrow — exactly what Home shows.
+  const waiting = late > 0 || (prediction.isOverdue && !prediction.estimateStale);
+  if (waiting && elapsed >= L) {
     const todayElapsed = L + late;
     if (elapsed <= todayElapsed) return L;
     const intoNew = elapsed - (todayElapsed + 1);

@@ -137,40 +137,37 @@ export interface RecommendedWindow {
   end: string;
 }
 
-/** Roll a window forward whole cycles until it ends on/after today. */
-function nextOccurrence(
-  startISO: string,
-  endISO: string,
-  cycleLength: number,
-  today: string,
-): { start: string; end: string } {
-  let s = startISO;
-  let e = endISO;
-  let guard = 0;
-  while (daysBetween(fromISODate(today), fromISODate(e)) < 0 && guard < 24) {
-    s = addDaysISO(s, cycleLength);
-    e = addDaysISO(e, cycleLength);
-    guard++;
-  }
-  return { start: s, end: e };
-}
-
-/** The "plan around your cycle" windows — each the NEXT upcoming occurrence. */
+/**
+ * The "plan around your cycle" windows — for each phase, its current or next
+ * stretch of days. Built day by day with the SAME rule as Home and the
+ * calendar colours (phaseForDateFromPrediction / cycleDayOn), so a late
+ * period never shows "Menstrual · Now" while Home says late Luteal.
+ */
 export function recommendedWindows(
   prediction: Prediction,
   now: Date = new Date(),
 ): RecommendedWindow[] {
   const today = todayISO(now);
+  const L = prediction.cycleLength;
+  // Runs of identical phases from one cycle back to two cycles ahead.
+  const runs: { phase: PhaseKey; start: string; end: string }[] = [];
+  for (let i = -L; i <= 2 * L + 1; i++) {
+    const date = addDaysISO(today, i);
+    const phase = phaseForDateFromPrediction(prediction, date);
+    const last = runs[runs.length - 1];
+    if (last && last.phase === phase && last.end === addDaysISO(date, -1)) last.end = date;
+    else runs.push({ phase, start: date, end: date });
+  }
   const windows = cyclePhaseWindows(prediction);
   return ACTIVITY_WINDOWS.map((a) => {
-    const w = windows.find((x) => x.phase === a.phase)!;
-    const occ = nextOccurrence(w.start, w.end, prediction.cycleLength, today);
+    const run = runs.find((r) => r.phase === a.phase && r.end >= today);
+    const fallback = windows.find((x) => x.phase === a.phase)!;
     return {
       activity: a.activity,
       phase: a.phase,
-      theme: w.theme,
-      start: occ.start,
-      end: occ.end,
+      theme: fallback.theme,
+      start: run?.start ?? fallback.start,
+      end: run?.end ?? fallback.end,
     };
   }).sort((x, y) => (x.start < y.start ? -1 : 1));
 }

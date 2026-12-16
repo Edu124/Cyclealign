@@ -9,7 +9,7 @@ import { pickPopupItem } from '@/lib/notify/popup';
 import { routeForLink } from '@/lib/notify/deepLinks';
 import { currentLibrary, eventFor, recordEvents } from '@/lib/notify/service';
 import { readPlanInput, usePendingNotificationRoute } from '@/lib/notify/useNotifications';
-import { usePrediction } from '@/lib/hooks/usePrediction';
+import { usePromptCoordinator } from '@/lib/stores/usePromptCoordinator';
 import { dash } from '@/theme';
 import { fonts } from '@/theme/fonts';
 
@@ -20,7 +20,6 @@ export function NotificationPopupHost() {
   const inApp = useNotificationPrefs((s) => s.inApp);
   const tick = useNotificationLedger((s) => s.popupTick);
   const notice = useNotificationLedger((s) => s.notice);
-  const prediction = usePrediction();
   const [shown, setShown] = useState<PlannedItem | null>(null);
   const [active, setActive] = useState(AppState.currentState === 'active');
 
@@ -36,8 +35,8 @@ export function NotificationPopupHost() {
     return () => sub.remove();
   }, []);
 
-  // The overdue "has your period started?" check-in is already on screen that day.
-  const otherModal = !!prediction?.isOverdue;
+  // Only while the "Did your period start?" check-in is actually on screen.
+  const otherModal = usePromptCoordinator((s) => s.periodPromptOpen);
 
   useEffect(() => {
     if (!active || shown || enabled !== true || !inApp || otherModal) return;

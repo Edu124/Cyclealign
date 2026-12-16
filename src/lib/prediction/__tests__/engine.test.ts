@@ -1,4 +1,4 @@
-import { LocalStatisticalEngine, effectiveCycleLength } from '../engine';
+import { LocalStatisticalEngine, effectiveCycleLength, suggestedCycleLength } from '../engine';
 import { CycleLog } from '@/types/models';
 
 const engine = new LocalStatisticalEngine();
@@ -77,25 +77,35 @@ describe('LocalStatisticalEngine', () => {
     expect(p.daysUntilNextPeriod).toBeGreaterThanOrEqual(0);
   });
 
-  it('refines the cycle length from historical gaps when 2+ logs exist', () => {
-    // Three starts 30 days apart -> effective length should be 30, not the
-    // self-reported 28.
+  it('her own cycle length wins; history is only a suggestion (decision 17 Dec)', () => {
+    // Three starts 30 days apart, but she set 28: the app uses 28 and
+    // settings offers "Your logged periods suggest about 30 days".
     const history: CycleLog[] = [
       { id: '1', userId: 'u', startDate: '2026-04-02' },
       { id: '2', userId: 'u', startDate: '2026-05-02' },
       { id: '3', userId: 'u', startDate: '2026-06-01' },
     ];
-    expect(effectiveCycleLength(28, history)).toBe(30);
+    expect(effectiveCycleLength(28, history)).toBe(28);
+    expect(effectiveCycleLength(28, history, 'known')).toBe(28);
+    expect(suggestedCycleLength(28, history)).toMatchObject({ days: 30 });
+    expect(suggestedCycleLength(30, history)).toBeNull();
 
-    const p = engine.predict({
-      lastPeriodStart: '2026-06-01',
-      avgCycleLength: 28,
-      avgPeriodLength: 5,
-      history,
-      now: now('2026-06-05'),
-    });
-    expect(p.cycleLength).toBe(30);
-    expect(p.nextPeriodStart).toBe('2026-07-01');
+    const p = engine.predict({ lastPeriodStart: '2026-06-01', avgCycleLength: 28, avgPeriodLength: 5, history, now: now('2026-06-05') });
+    expect(p.cycleLength).toBe(28);
+    expect(p.nextPeriodStart).toBe('2026-06-29');
+  });
+
+  it('"varies" / "not sure": her logged history decides', () => {
+    const history: CycleLog[] = [
+      { id: '1', userId: 'u', startDate: '2026-04-02' },
+      { id: '2', userId: 'u', startDate: '2026-05-02' },
+      { id: '3', userId: 'u', startDate: '2026-06-01' },
+    ];
+    for (const pref of ['varies', 'unsure'] as const) {
+      expect(effectiveCycleLength(28, history, pref)).toBe(30);
+      const p = engine.predict({ lastPeriodStart: '2026-06-01', avgCycleLength: 28, avgPeriodLength: 5, history, cycleLengthPreference: pref, now: now('2026-06-05') });
+      expect(p.nextPeriodStart).toBe('2026-07-01');
+    }
   });
 
   it('clamps values outside the 15–90 day entry range', () => {

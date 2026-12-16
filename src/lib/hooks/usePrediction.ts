@@ -19,6 +19,7 @@ export function usePrediction(now: Date = new Date()): Prediction | null {
       avgCycleLength: profile.avgCycleLength,
       avgPeriodLength: profile.avgPeriodLength,
       history: cycleLogs,
+      cycleLengthPreference: profile.cycleLengthPreference,
       now,
     });
     // now is intentionally captured once per render; callers pass a stable value.

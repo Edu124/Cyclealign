@@ -22,6 +22,13 @@ export interface NotificationPrefs {
   inApp: boolean;
   /** Off by default: the lock screen shows neutral wording only. */
   descriptivePreviews: boolean;
+  /**
+   * She made the on/off choice herself (onboarding, Profile switch, settings
+   * or the Home card). False after a reinstall + "Log in", which skips the
+   * onboarding question — then Home asks once, instead of leaving her
+   * notifications silently off.
+   */
+  chosen?: boolean;
 }
 
 interface State extends NotificationPrefs {
@@ -41,6 +48,7 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
   periodConfirm: false,
   inApp: true,
   descriptivePreviews: false,
+  chosen: false,
 };
 
 export const useNotificationPrefs = create<State>()(

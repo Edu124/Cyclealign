@@ -137,6 +137,7 @@ Deno.serve(async (req) => {
           avgPeriodLength: profile.avg_period_length,
           periodStarts: starts,
           todayISO,
+          cycleLengthPreference: profile.cycle_length_preference,
         });
         const toughDay = isToughDay(phase, todaysLog);
         phaseForPreview = phase;
@@ -161,6 +162,7 @@ Deno.serve(async (req) => {
                   avgPeriodLength: profile.avg_period_length,
                   periodStarts: starts,
                   todayISO,
+                  cycleLengthPreference: profile.cycle_length_preference,
                 })
               : null,
         };

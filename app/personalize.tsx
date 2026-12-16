@@ -9,6 +9,7 @@ import { rhythmToProfile } from '@/lib/rhythm';
 import { useFeatureFlags } from '@/lib/featureFlags';
 import { useAppStore } from '@/lib/stores/useAppStore';
 import { useAdaptivePrefs } from '@/lib/stores/useAdaptivePrefs';
+import { suggestedCycleLength } from '@/lib/prediction/engine';
 import { dash } from '@/theme';
 import { fonts } from '@/theme/fonts';
 
@@ -16,6 +17,7 @@ import { fonts } from '@/theme/fonts';
 export default function Personalize() {
   const profile = useAppStore((s) => s.profile);
   const updateProfile = useAppStore((s) => s.updateProfile);
+  const cycleLogs = useAppStore((s) => s.cycleLogs);
   const dismiss = useAdaptivePrefs((s) => s.dismissPersonalize);
 
   const [value, setValue] = useState<PersonalizeValue>({
@@ -34,6 +36,10 @@ export default function Personalize() {
   };
   const [rhythm, setRhythm] = useState<RhythmValue>(initialRhythm);
   const rhythmChanged = JSON.stringify(rhythm) !== JSON.stringify(initialRhythm);
+
+  // Her logged periods disagree with the number she set: offer, never force.
+  const suggestion =
+    rhythm.cyclePref === 'known' ? suggestedCycleLength(rhythm.cycleLength, cycleLogs) : null;
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)/today'));
   const canSave = value.cycleRegularity !== null || value.healthContext !== null || rhythmChanged;
@@ -74,6 +80,23 @@ export default function Personalize() {
           <>
             <Text style={styles.section}>Your rhythm</Text>
             <RhythmFields value={rhythm} onChange={(patch) => setRhythm((r) => ({ ...r, ...patch }))} />
+            {suggestion && (
+              <View style={styles.suggest} testID="cycle-suggestion">
+                <Text style={styles.suggestText}>
+                  Cycle length: your logged periods suggest a cycle of about{' '}
+                  <Text style={styles.suggestBold}>{suggestion.days} days</Text>
+                  {suggestion.min !== suggestion.max ? ` (between ${suggestion.min} and ${suggestion.max})` : ''}. We use
+                  the {rhythm.cycleLength} days you set — you know your body best.
+                </Text>
+                <Pressable
+                  onPress={() => setRhythm((r) => ({ ...r, cycleLength: suggestion.days }))}
+                  style={styles.suggestBtn}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.suggestBtnText}>Use a {suggestion.days}-day cycle</Text>
+                </Pressable>
+              </View>
+            )}
           </>
         )}
         <PersonalizeForm value={value} onChange={(patch) => setValue((v) => ({ ...v, ...patch }))} />
@@ -96,6 +119,11 @@ const styles = StyleSheet.create({
   intro: { fontSize: 14, color: dash.inkSoft, lineHeight: 20 },
   section: { fontFamily: fonts.heading, fontSize: 18, color: dash.ink, marginTop: 4 },
   footer: { padding: 20, paddingTop: 8 },
+  suggest: { backgroundColor: '#F4F0EA', borderRadius: 14, padding: 14, gap: 10, marginTop: -6 },
+  suggestText: { fontSize: 13.5, color: dash.inkSoft, lineHeight: 19 },
+  suggestBold: { fontWeight: '700', color: dash.ink },
+  suggestBtn: { alignSelf: 'flex-start', borderWidth: 1.5, borderColor: dash.sage, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7 },
+  suggestBtnText: { color: dash.sage, fontWeight: '700', fontSize: 13.5 },
   cta: { backgroundColor: dash.sage, borderRadius: 16, paddingVertical: 16, alignItems: 'center' },
   ctaText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
 });

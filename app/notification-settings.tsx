@@ -13,7 +13,7 @@ import {
   hasPushPermission,
   isSupported,
   recordEvents,
-  requestPushPermission,
+  enablePushOrOpenSettings,
 } from '@/lib/notify/service';
 import { dash, palette } from '@/theme';
 
@@ -41,9 +41,9 @@ export default function NotificationSettings() {
   }, []);
 
   async function toggleEnabled(v: boolean) {
-    prefs.set({ enabled: v });
+    prefs.set({ enabled: v, chosen: true });
     recordEvents([{ at: Date.now(), status: v ? 'opt_in' : 'opt_out', type: 'daily_guidance' }]);
-    if (v) setPermission(await requestPushPermission());
+    if (v) setPermission(await enablePushOrOpenSettings());
     else cancelAllNotifications();
   }
 

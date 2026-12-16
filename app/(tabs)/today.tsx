@@ -7,6 +7,7 @@ import { DashboardHeader } from '@/components/dashboard/DashboardHeader';
 import { EnergyHeroCard } from '@/components/dashboard/EnergyHeroCard';
 import { CycleOverviewCard } from '@/components/dashboard/CycleOverviewCard';
 import { cycleStatus } from '@/lib/prediction/status';
+import { usePromptCoordinator } from '@/lib/stores/usePromptCoordinator';
 import { TodayFocusCard } from '@/components/dashboard/TodayFocusCard';
 import { TodayTasksCard } from '@/components/dashboard/TodayTasksCard';
 import { QuickLogCard } from '@/components/dashboard/QuickLogCard';
@@ -17,6 +18,7 @@ import { LeadershipStateCard } from '@/components/adaptive/LeadershipStateCard';
 import { OptimizeDayModal } from '@/components/adaptive/OptimizeDayModal';
 import { ClinicianPromptCard, PatternsCard, PersonalizePromptCard } from '@/components/adaptive/InsightCards';
 import { PartnerIntroCard } from '@/components/partner/PartnerIntroCard';
+import { NotificationOptInCard } from '@/components/notify/NotificationOptInCard';
 import { useAdaptive } from '@/lib/adaptive/useAdaptive';
 import { phaseReliability } from '@/lib/adaptive/mode';
 import { EditPeriodDatesModal } from '@/components/dashboard/EditPeriodDatesModal';
@@ -57,6 +59,11 @@ export default function Today() {
   const prediction = usePrediction();
   const dailyLogs = useDailyLog((s) => s.logs);
   const [overdueDismissed, setOverdueDismissed] = useState(false);
+  const periodPromptOpen = !!prediction?.isOverdue && !overdueDismissed;
+  useEffect(() => {
+    usePromptCoordinator.getState().setPeriodPromptOpen(periodPromptOpen);
+    return () => usePromptCoordinator.getState().setPeriodPromptOpen(false);
+  }, [periodPromptOpen]);
   const [editDateOpen, setEditDateOpen] = useState(false);
   const [optimizeOpen, setOptimizeOpen] = useState(false);
   const { mode } = useAdaptive();
@@ -141,6 +148,7 @@ export default function Today() {
           </Animated.View>
 
           <ClinicianPromptCard />
+          <NotificationOptInCard />
           <PartnerIntroCard />
 
           <Animated.View entering={FadeInDown.delay(115).duration(450)}>
@@ -211,6 +219,7 @@ export default function Today() {
 
         <PersonalizePromptCard />
         <ClinicianPromptCard />
+        <NotificationOptInCard />
         <PartnerIntroCard />
 
         {saleLive && (
@@ -295,7 +304,7 @@ export default function Today() {
       <OptimizeDayModal visible={optimizeOpen} onClose={() => setOptimizeOpen(false)} />
 
       <PeriodCheckInModal
-        visible={prediction.isOverdue && !overdueDismissed}
+        visible={periodPromptOpen}
         onYes={handleLogPeriodToday}
         onNotYet={() => setOverdueDismissed(true)}
       />

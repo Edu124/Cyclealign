@@ -85,7 +85,6 @@ export interface RatingContext {
   checkIns: number;
   /** Another pop-up is showing or was just shown / tapped. */
   otherPromptRecently: boolean;
-  quietHours: boolean;
 }
 
 /** Why the prompt may not show (null = it may). Pure, for tests and the QA screen. */
@@ -101,7 +100,6 @@ export function ratingBlockReason(s: RatingState, c: RatingContext): string | nu
   if (s.activeDays.length < RATING_RULES.minActiveDays) return 'not_enough_active_days';
   if (c.checkIns < RATING_RULES.minCheckIns) return 'not_enough_check_ins';
   if (s.lastShownAt && c.now - s.lastShownAt < RATING_RULES.daysBetweenAsks * day) return 'asked_recently';
-  if (c.quietHours) return 'quiet_hours';
   if (c.otherPromptRecently) return 'other_prompt';
   return null;
 }
@@ -141,4 +139,21 @@ export async function openStoreReview(): Promise<'in_app' | 'store_page' | 'fail
     } catch {}
   }
   return 'failed';
+}
+
+/**
+ * A reinstall (or a new phone) wipes this device's counters, but the ACCOUNT
+ * is not new: count from when the account was created and treat days she
+ * checked in (restored from the cloud) as days she used the app.
+ */
+export function withAccountHistory(
+  s: RatingState,
+  accountCreatedAt: string | undefined,
+  checkInDays: string[],
+): RatingState {
+  const created = accountCreatedAt ? Date.parse(accountCreatedAt) : NaN;
+  const firstSeenAt =
+    Number.isFinite(created) && (s.firstSeenAt === null || created < s.firstSeenAt) ? created : s.firstSeenAt;
+  const activeDays = Array.from(new Set([...s.activeDays, ...checkInDays])).sort().slice(-30);
+  return { ...s, firstSeenAt, activeDays };
 }
