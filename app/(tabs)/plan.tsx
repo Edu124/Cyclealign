@@ -16,6 +16,8 @@ import { useAppStore } from '@/lib/stores/useAppStore';
 import { useCalendar, type CalendarEvent } from '@/lib/stores/useCalendar';
 import { phaseTestEvents } from '@/lib/intelligence/demoEvents';
 import { WeeklyWindowsCard } from '@/components/adaptive/WeeklyWindowsCard';
+import { GuideTitleRow } from '@/components/guide/GuideButton';
+import { useAutoGuide } from '@/lib/guides/useGuides';
 import { resolveMode } from '@/lib/adaptive/mode';
 import { useTasks } from '@/lib/stores/useTasks';
 import { TASK_SYNC_CATEGORIES } from '@/lib/intelligence/taskScore';
@@ -34,6 +36,7 @@ export default function Plan() {
   const profile    = useAppStore((s) => s.profile);
   const mode       = resolveMode(profile);
   const prediction = usePrediction();
+  useAutoGuide(mode !== 'regular' ? 'calendar-adaptive' : 'calendar', !!profile && (mode !== 'regular' || !!prediction));
   const {
     connected,
     providerLabel,
@@ -356,7 +359,9 @@ export default function Plan() {
         }
       >
         <Animated.View entering={FadeInDown.duration(500)}>
-          <Text style={styles.title}>Your plan</Text>
+          <GuideTitleRow id={adaptive ? 'calendar-adaptive' : 'calendar'}>
+            <Text style={styles.title}>Your plan</Text>
+          </GuideTitleRow>
           <Text style={styles.subtitle}>
             {adaptive
               ? 'Plan your calendar around how you actually feel and work.'

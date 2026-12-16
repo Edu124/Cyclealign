@@ -8,6 +8,7 @@ import { useFeatureFlags } from '@/lib/featureFlags';
 import { pickPopupItem } from '@/lib/notify/popup';
 import { currentLibrary, recordEvents } from '@/lib/notify/service';
 import { usePromptCoordinator } from '@/lib/stores/usePromptCoordinator';
+import { useGuides } from '@/lib/guides/useGuides';
 import { openStoreReview, ratingBlockReason, storeName, useRatingPrompt, withAccountHistory } from '@/lib/rating';
 import { todayISO } from '@/lib/dates';
 import { dash } from '@/theme';
@@ -65,7 +66,8 @@ export function RatingPromptHost() {
         recentPopup ||
         !!pickPopupItem(ledger.items, new Date(n), ledger.lastTapAt, cfg) ||
         (!!ledger.lastTapAt && n - ledger.lastTapAt < RECENT_MS) ||
-        usePromptCoordinator.getState().periodPromptOpen;
+        usePromptCoordinator.getState().periodPromptOpen ||
+        useGuides.getState().openId !== null;
       const logs = useDailyLog.getState().logs;
       const state = withAccountHistory(useRatingPrompt.getState(), useAppStore.getState().profile?.createdAt, Object.keys(logs));
       // No quiet-hours rule here: this is a card inside the app she is using

@@ -10,6 +10,7 @@ import { routeForLink } from '@/lib/notify/deepLinks';
 import { currentLibrary, eventFor, recordEvents } from '@/lib/notify/service';
 import { readPlanInput, usePendingNotificationRoute } from '@/lib/notify/useNotifications';
 import { usePromptCoordinator } from '@/lib/stores/usePromptCoordinator';
+import { useGuides } from '@/lib/guides/useGuides';
 import { dash } from '@/theme';
 import { fonts } from '@/theme/fonts';
 
@@ -36,7 +37,9 @@ export function NotificationPopupHost() {
   }, []);
 
   // Only while the "Did your period start?" check-in is actually on screen.
-  const otherModal = usePromptCoordinator((s) => s.periodPromptOpen);
+  const periodOpen = usePromptCoordinator((s) => s.periodPromptOpen);
+  const guideOpen = useGuides((s) => s.openId !== null);
+  const otherModal = periodOpen || guideOpen;
 
   useEffect(() => {
     if (!active || shown || enabled !== true || !inApp || otherModal) return;

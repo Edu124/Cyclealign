@@ -5,9 +5,12 @@ import { QuickLogCard } from '@/components/dashboard/QuickLogCard';
 import { useAppStore } from '@/lib/stores/useAppStore';
 import { todayISO } from '@/lib/dates';
 import { dash, palette } from '@/theme';
+import { GuideButton } from '@/components/guide/GuideButton';
+import { useAutoGuide } from '@/lib/guides/useGuides';
 
 /** Mood / symptom check-in — where the "check in" notifications land. */
 export default function CheckIn() {
+  useAutoGuide('check-in');
   const profile = useAppStore((s) => s.profile);
 
   function back() {
@@ -22,7 +25,9 @@ export default function CheckIn() {
           <Text style={styles.backChevron}>‹</Text>
         </Pressable>
         <Text style={styles.headerTitle}>Quick check-in</Text>
-        <View style={styles.backBtn} />
+        <View style={styles.backBtn}>
+          <GuideButton id="check-in" size={30} />
+        </View>
       </View>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={styles.intro}>

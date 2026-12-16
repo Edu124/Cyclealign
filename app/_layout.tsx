@@ -25,6 +25,8 @@ import { pullState, pushCycleLog, pushProfile } from '@/lib/sync';
 import { isCompleteProfile } from '@/lib/restoreSession';
 import { useNotificationListeners } from '@/lib/notify/useNotifications';
 import { refreshFeatureFlags } from '@/lib/featureFlags';
+import { refreshGuideOverrides } from '@/lib/guides/useGuides';
+import { PageGuideHost } from '@/components/guide/PageGuideHost';
 import { startMeta } from '@/lib/ads/meta';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -168,6 +170,7 @@ export default function RootLayout() {
   useNotificationListeners();
   useEffect(() => {
     refreshFeatureFlags();
+    refreshGuideOverrides();
     // Meta ad measurement (install / app open). No-op on builds without the SDK.
     startMeta();
   }, []);
@@ -222,6 +225,7 @@ export default function RootLayout() {
             <Stack.Screen name="notification-debug" options={{ animation: 'slide_from_right' }} />
           </Stack>
           <UpdatePrompt />
+          <PageGuideHost />
         </QueryClientProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

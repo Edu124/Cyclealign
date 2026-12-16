@@ -10,6 +10,8 @@ import Animated, {
 import Svg, { Circle, Path } from 'react-native-svg';
 import { router } from 'expo-router';
 import { TabScreen } from '@/components/ui';
+import { GuideButton } from '@/components/guide/GuideButton';
+import { useAutoGuide } from '@/lib/guides/useGuides';
 import { palette } from '@/theme';
 import { fonts } from '@/theme/fonts';
 
@@ -285,6 +287,7 @@ function FlipCard({ feature }: { feature: Feature }) {
 // ── page ──────────────────────────────────────────────────────────────────────
 
 export default function DiscoverTab() {
+  useAutoGuide('discover');
   const rows: Feature[][] = [];
   for (let i = 0; i < FEATURES.length; i += 2) rows.push(FEATURES.slice(i, i + 2));
 
@@ -292,10 +295,11 @@ export default function DiscoverTab() {
     <TabScreen>
       {/* Header */}
       <Animated.View entering={FadeInDown.duration(500)}>
-        <View style={styles.badgeRow}>
+        <View style={[styles.badgeRow, { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }]}>
           <View style={styles.badge}>
             <Text style={styles.badgeText}>COMING SOON</Text>
           </View>
+          <GuideButton id="discover" />
         </View>
         <Text style={styles.title}>What can we{'\n'}help you with?</Text>
         <Text style={styles.subtitle}>Tap a card for a quick peek at what's coming</Text>

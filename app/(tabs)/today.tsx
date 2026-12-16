@@ -19,6 +19,8 @@ import { OptimizeDayModal } from '@/components/adaptive/OptimizeDayModal';
 import { ClinicianPromptCard, PatternsCard, PersonalizePromptCard } from '@/components/adaptive/InsightCards';
 import { PartnerIntroCard } from '@/components/partner/PartnerIntroCard';
 import { NotificationOptInCard } from '@/components/notify/NotificationOptInCard';
+import { GuideButton } from '@/components/guide/GuideButton';
+import { useAutoGuide } from '@/lib/guides/useGuides';
 import { useAdaptive } from '@/lib/adaptive/useAdaptive';
 import { phaseReliability } from '@/lib/adaptive/mode';
 import { EditPeriodDatesModal } from '@/components/dashboard/EditPeriodDatesModal';
@@ -67,6 +69,7 @@ export default function Today() {
   const [editDateOpen, setEditDateOpen] = useState(false);
   const [optimizeOpen, setOptimizeOpen] = useState(false);
   const { mode } = useAdaptive();
+  useAutoGuide(mode === 'regular' ? 'home' : 'home-adaptive', !!profile && (mode !== 'regular' || !!prediction));
   const cycleLogs = useAppStore((s) => s.cycleLogs);
   // Variable or unknown cycles / sparse history: general guidance + check-ins, no confident phase claims.
   const lowConfidence = phaseReliability(profile, cycleLogs) === 'partial';
@@ -140,7 +143,7 @@ export default function Today() {
       <>
         <TabScreen gradient={[dash.bg, dash.bg]} contentStyle={styles.content}>
           <Animated.View entering={FadeInDown.duration(450)}>
-            <DashboardHeader name={profile.name} onAvatarPress={() => router.push('/(tabs)/profile')} />
+            <DashboardHeader name={profile.name} onAvatarPress={() => router.push('/(tabs)/profile')} accessory={<GuideButton id="home-adaptive" />} />
           </Animated.View>
 
           <Animated.View entering={FadeInDown.delay(80).duration(450)}>
@@ -196,6 +199,7 @@ export default function Today() {
           <DashboardHeader
             name={profile.name}
             onAvatarPress={() => router.push('/(tabs)/profile')}
+            accessory={<GuideButton id="home" />}
           />
         </Animated.View>
 

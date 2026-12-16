@@ -19,9 +19,11 @@ export interface FeatureFlags {
   metaEvents: boolean;
   /** "New: Partner sharing" card on Today + one reminder notification. */
   partnerIntro: boolean;
+  /** "What is this page for?" guides (first visit + the ? button). */
+  pageGuides: boolean;
 }
 
-export const DEFAULT_FLAGS: FeatureFlags = { rhythmOnboarding: true, ratingPrompt: true, metaEvents: true, partnerIntro: true };
+export const DEFAULT_FLAGS: FeatureFlags = { rhythmOnboarding: true, ratingPrompt: true, metaEvents: true, partnerIntro: true, pageGuides: true };
 
 interface State extends FeatureFlags {
   apply: (patch: Partial<FeatureFlags>) => void;

@@ -12,9 +12,12 @@ import { useAdaptivePrefs } from '@/lib/stores/useAdaptivePrefs';
 import { suggestedCycleLength } from '@/lib/prediction/engine';
 import { dash } from '@/theme';
 import { fonts } from '@/theme/fonts';
+import { GuideButton } from '@/components/guide/GuideButton';
+import { useAutoGuide } from '@/lib/guides/useGuides';
 
 /** "Personalize CycleAlign" — for existing users, and for changing the answers later. */
 export default function Personalize() {
+  useAutoGuide('personalize');
   const profile = useAppStore((s) => s.profile);
   const updateProfile = useAppStore((s) => s.updateProfile);
   const cycleLogs = useAppStore((s) => s.cycleLogs);
@@ -69,7 +72,9 @@ export default function Personalize() {
           <Icon name="chevronLeft" color={dash.ink} size={24} />
         </Pressable>
         <Text style={styles.title}>Personalize CycleAlign</Text>
-        <View style={styles.back} />
+        <View style={styles.back}>
+          <GuideButton id="personalize" size={30} />
+        </View>
       </View>
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.intro}>

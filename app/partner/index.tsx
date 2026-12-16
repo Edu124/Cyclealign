@@ -50,6 +50,8 @@ import { dash, phaseBanner } from '@/theme';
 import { fonts } from '@/theme/fonts';
 import type { PhaseKey } from '@/types/models';
 import { resetAccountScopedData } from '@/lib/accountReset';
+import { GuideButton } from '@/components/guide/GuideButton';
+import { useAutoGuide } from '@/lib/guides/useGuides';
 
 const SAMPLE_LINK: PartnerLink = {
   id: 'preview',
@@ -105,6 +107,7 @@ function relativeTime(iso: string): string {
 
 /** Partner Home — the whole app for a partner account. Only what she shares. */
 export default function PartnerHome() {
+  useAutoGuide('partner-home');
   const profile = useAppStore((s) => s.profile);
   const { session } = useSession();
   const pending = usePartnerJoin();
@@ -230,7 +233,10 @@ export default function PartnerHome() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await refresh(); setRefreshing(false); }} />}
       >
         <Animated.View entering={FadeIn.duration(400)}>
-          <Text style={styles.hello}>Hi {profile?.name?.split(' ')[0] ?? 'there'} 👋</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+            <Text style={[styles.hello, { flex: 1 }]}>Hi {profile?.name?.split(' ')[0] ?? 'there'} 👋</Text>
+            <GuideButton id="partner-home" />
+          </View>
           <Text style={styles.sub}>
             {active ? `Here's how ${her} is doing — only what she chooses to share.` : 'Supporting someone with CycleAlign'}
           </Text>

@@ -28,6 +28,8 @@ import { useSubscription } from '@/lib/stores/useSubscription';
 import { recentLogSummary } from '@/lib/intelligence/logInsights';
 import { useLifeStage } from '@/lib/hooks/useLifeStage';
 import { palette, radius, spacing } from '@/theme';
+import { GuideButton } from '@/components/guide/GuideButton';
+import { useAutoGuide } from '@/lib/guides/useGuides';
 
 const PHASE_GREETING: Record<string, string> = {
   menstrual: "Hi, I'm Align 🌙 You're in your menstrual phase — a good day for gentle questions. What's on your mind?",
@@ -49,6 +51,7 @@ function Bubble({ msg }: { msg: CoachMessage }) {
 }
 
 export default function AICoachScreen() {
+  useAutoGuide('coach');
   const insets = useSafeAreaInsets();
   const prediction = usePrediction();
   const dailyLogs = useDailyLog((s) => s.logs);
@@ -129,11 +132,14 @@ export default function AICoachScreen() {
             <Text style={styles.headerRole}>Your leadership companion</Text>
           </View>
         </View>
-        {remaining !== null && (
-          <View style={styles.remainingPill}>
-            <Text style={styles.remainingText}>{remaining} left</Text>
-          </View>
-        )}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          {remaining !== null && (
+            <View style={styles.remainingPill}>
+              <Text style={styles.remainingText}>{remaining} left</Text>
+            </View>
+          )}
+          <GuideButton id="coach" size={30} />
+        </View>
       </View>
 
       <KeyboardAvoidingView

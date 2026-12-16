@@ -26,6 +26,9 @@ import { useEffect, useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { TabScreen } from '@/components/ui';
+import { GuideButton } from '@/components/guide/GuideButton';
+import { useAutoGuide } from '@/lib/guides/useGuides';
+import type { GuideId } from '@/lib/guides/content';
 import { DopamineMenuCard } from '@/components/community/DopamineMenuCard';
 import { WeeklyTopicCard } from '@/components/community/WeeklyTopicCard';
 import { PostCard } from '@/components/community/PostCard';
@@ -72,6 +75,17 @@ export default function Circle() {
   const markRepliesSeen = useTalkPrefs((s) => s.markRepliesSeen);
 
   const [activeTab, setActiveTab] = useState<Tab>('community');
+  const guideForTab: Record<Tab, GuideId> = {
+    community: 'circle-talk',
+    blog: 'circle-blog',
+    shop: 'circle-shop',
+    partner: 'circle-partner',
+  };
+  // Each sub-tab explains itself the first time it is opened.
+  useAutoGuide('circle-talk', activeTab === 'community');
+  useAutoGuide('circle-blog', activeTab === 'blog');
+  useAutoGuide('circle-shop', activeTab === 'shop');
+  useAutoGuide('circle-partner', activeTab === 'partner');
   // Opened from the Partner sharing card / reminder: land on the Partner tab.
   useEffect(() => {
     if (tab === 'partner') setActiveTab('partner');
@@ -198,6 +212,7 @@ export default function Circle() {
           <Text style={styles.subheading}>Your community</Text>
         </View>
         <View style={styles.headerActions}>
+          <GuideButton id={guideForTab[activeTab]} />
           {activeTab === 'community' && isAdmin && (
             <TouchableOpacity
               style={styles.adminBtn}

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { dash } from '@/theme';
 import { fonts } from '@/theme/fonts';
@@ -7,6 +8,8 @@ interface Props {
   name: string;
   subtitle?: string;
   onAvatarPress?: () => void;
+  /** Shown left of the avatar (e.g. the page-guide "?" button). */
+  accessory?: ReactNode;
 }
 
 function greeting(): string {
@@ -20,6 +23,7 @@ export function DashboardHeader({
   name,
   subtitle = "Here's your health overview",
   onAvatarPress,
+  accessory,
 }: Props) {
   return (
     <View style={styles.wrap}>
@@ -32,9 +36,12 @@ export function DashboardHeader({
           </View>
         </View>
 
-        <Pressable onPress={onAvatarPress} hitSlop={8}>
-          <Avatar name={name} size={48} />
-        </Pressable>
+        <View style={styles.right}>
+          {accessory}
+          <Pressable onPress={onAvatarPress} hitSlop={8}>
+            <Avatar name={name} size={48} />
+          </Pressable>
+        </View>
       </View>
       <Text style={styles.subtitle}>{subtitle}</Text>
     </View>
@@ -49,6 +56,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   left: { flex: 1 },
+  right: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   greeting: { fontSize: 15, color: dash.inkSoft },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 },
   name: { fontFamily: fonts.headingBold, fontSize: 30, color: dash.ink },

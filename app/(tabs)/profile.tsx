@@ -5,6 +5,8 @@ import * as Updates from 'expo-updates';
 import { router } from 'expo-router';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { Card, DateField, TabScreen } from '@/components/ui';
+import { GuideButton } from '@/components/guide/GuideButton';
+import { useAutoGuide, useGuides } from '@/lib/guides/useGuides';
 import { palette, phaseColors, spacing } from '@/theme';
 import { useAppStore } from '@/lib/stores/useAppStore';
 import { useSettings } from '@/lib/stores/useSettings';
@@ -37,6 +39,7 @@ const PHASE_EMOJI: Record<string, string> = {
 };
 
 export default function Profile() {
+  useAutoGuide('about');
   const version = Constants.expoConfig?.version ?? '1.0.0';
   // Which JS is actually running: "built-in" = the binary's embedded bundle,
   // otherwise the publish time of the applied OTA update. This is the ground
@@ -160,6 +163,9 @@ export default function Profile() {
     <TabScreen>
       {/* Avatar + name */}
       <Animated.View entering={FadeInDown.duration(400)} style={styles.hero}>
+        <View style={styles.guideCorner}>
+          <GuideButton id="about" />
+        </View>
         <View style={[styles.avatar, { backgroundColor: phaseColor + '28', borderColor: phaseColor }]}>
           <Text style={[styles.avatarText, { color: phaseColor }]}>{initials}</Text>
         </View>
@@ -267,6 +273,24 @@ export default function Profile() {
               trackColor={{ false: palette.line, true: palette.lavenderDeep }}
               thumbColor="#FFFFFF"
             />
+          </View>
+          <View style={styles.divider} />
+          <View style={styles.settingRow}>
+            <View style={styles.settingText}>
+              <Text style={styles.settingTitle}>Page guides</Text>
+              <Text style={styles.settingDesc}>Short tips on what each page is for. Every page also has a ? at the top.</Text>
+              <Pressable
+                onPress={() => {
+                  // Every page shows its guide again on the next visit, starting with Home.
+                  useGuides.getState().resetSeen();
+                  router.push('/(tabs)/today');
+                }}
+                hitSlop={8}
+                testID="replay-guides"
+              >
+                <Text style={styles.settingLink}>Show page guides again ›</Text>
+              </Pressable>
+            </View>
           </View>
           {Platform.OS !== 'web' && (
             <>
@@ -477,6 +501,7 @@ function LinkRow({ label, onPress }: { label: string; onPress: () => void }) {
 
 const styles = StyleSheet.create({
   hero: { alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.md },
+  guideCorner: { position: 'absolute', top: 0, right: 0, zIndex: 2 },
   avatar: {
     width: 80,
     height: 80,

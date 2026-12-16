@@ -26,6 +26,8 @@ import { dash } from '@/theme';
 import { fonts } from '@/theme/fonts';
 import { TaskGuidanceCard } from '@/components/wellness/TaskGuidanceCard';
 import { OTHER_SUBTYPES, taskGuidanceFor } from '@/lib/wellness/taskGuidance';
+import { GuideButton } from '@/components/guide/GuideButton';
+import { useAutoGuide } from '@/lib/guides/useGuides';
 
 const SCORE_UI: Record<ScoreColor, { fg: string; bg: string; glyph: string; word: string }> = {
   green: { fg: '#56723F', bg: '#E8EFE1', glyph: '✓', word: 'Great timing' },
@@ -34,6 +36,7 @@ const SCORE_UI: Record<ScoreColor, { fg: string; bg: string; glyph: string; word
 };
 
 export default function TaskSync() {
+  useAutoGuide('task-sync');
   const { scorer, mode, prediction } = useAdaptive();
   const addTask = useTasks((s) => s.addTask);
 
@@ -317,7 +320,9 @@ function Header({ onBack, title }: { onBack: () => void; title: string }) {
         <Icon name="chevronLeft" color={dash.ink} size={24} />
       </Pressable>
       <Text style={styles.headerTitle}>{title}</Text>
-      <View style={styles.back} />
+      <View style={styles.back}>
+        <GuideButton id="task-sync" size={30} />
+      </View>
     </View>
   );
 }
